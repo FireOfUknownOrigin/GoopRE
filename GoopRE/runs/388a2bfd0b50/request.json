@@ -1,0 +1,7 @@
+{
+  "model": "claude-opus-5-5",
+  "sample": "ctf/hard/67f9bdc38f555589f3530a85/crackme.zip",
+  "disassembler": "Ghidra",
+  "analysis_type": "ctf-challenge",
+  "profile": "profiles/ctf-challenge.md"
+}

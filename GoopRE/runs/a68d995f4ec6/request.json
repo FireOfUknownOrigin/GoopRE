@@ -1,0 +1,7 @@
+{
+  "model": "claude-opus-5-5",
+  "sample": "historical/android/skygofree/Android.Skygofree.zip",
+  "disassembler": "Ghidra",
+  "analysis_type": "brief",
+  "profile": "profiles/brief.md"
+}

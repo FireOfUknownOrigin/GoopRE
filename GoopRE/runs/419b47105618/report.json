@@ -1,0 +1,312 @@
+{
+  "mode": "historical",
+  "analysis_type": "network-iocs",
+  "sample": "/samples/historical/windows/wannacry/Ransomware.WannaCry.zip",
+  "verdict": "malicious",
+  "confidence": "high",
+  "sections": [
+    {
+      "title": "Overview",
+      "body": "The sample (SHA-256 ed01ebfb...e41aa) is the WannaCry 2.0 encryptor/dropper (tasksche.exe component), not the SMB worm. Its .rsrc section holds a ZIP archive protected with the password WNcry@2ol7 (string in the dropper). That archive holds a config file (c.wnry) that lists 5 Tor hidden-service C2 hosts and a Tor Browser download URL, a bundled Tor client (s.wnry) and a decryptor/UI (u.wnry). The decryptor launches tor.exe, renamed to taskhsvc.exe, from TaskData\\Tor. It then reaches the .onion C2 on port 80 through a local SOCKS5 proxy at 127.0.0.1:9050. The dropper itself imports no network APIs. It has no SMB/445 exploit code and no kill-switch domain. Those belong to the separate worm component, which is not in this file."
+    },
+    {
+      "title": "Network behavior",
+      "body": "Transport (observed, u.wnry): fcn.0040ba10 connects to 127.0.0.1 port 0x235a (9050). If that fails, fcn.0040b840 builds %s\\%s\\%s = TaskData\\Tor\\taskhsvc.exe and TaskData\\Tor\\tor.exe, runs it with CreateProcessA at 0x40b9aa, then retries 127.0.0.1:9050. fcn.0040ba60 calls fcn.0040d8c0 with 127.0.0.1, 9050, the target host and port 0x50 (80). fcn.0040d8c0 builds a SOCKS5 greeting (bytes 05 01 00 at 0x40d930) and a SOCKS5 CONNECT with ATYP=03, a domain name (05 01 00 03 at 0x40d988-0x40d9a8), followed by the hostname length and the 2-byte port. All C2 traffic is therefore Tor-wrapped. On the wire you only see localhost SOCKS traffic and Tor relay TLS. The C2 hosts come from c.wnry. They are separated by ';' and the code is assumed to choose or iterate among them (exact selection logic not reversed). The application protocol is not fully reversed. Strings in u.wnry ('Connecting to server...', 'Connected', 'Received response', '%08X.res', '00000000.res', the '---\\t%s\\t%s\\t%d\\t%I64d\\t%d' format, 'Failed to send your message!', 'You are sending too many mails!') suggest the following (inferred): a victim status/key blob (.res) is uploaded, the server checks payment, and a 'contact us' message feature exists. If Tor is missing, the c.wnry URL hxxps://dist[.]torproject[.]org/torbrowser/6.5.1/tor-win32-0.2.9.10[.]zip is a fallback Tor download (inferred from the config field). Victim-facing UI links in u.wnry, which are not C2: hxxp://www[.]btcfrog[.]com/qr/bitcoinPNG.php?address=%s (QR rendering of the BTC address), plus Google and Wikipedia bitcoin help links. No beacon interval, user agent or TLS pinning was found in the material examined."
+    },
+    {
+      "title": "Configuration",
+      "body": "Storage: a ZIP archive in the dropper's .rsrc section, at file offset 0x100f0 (PK header), encrypted with the ZipCrypto password 'WNcry@2ol7' (plaintext string in the dropper). Extraction yields 36 files: b.wnry, c.wnry, r.wnry, s.wnry, t.wnry, u.wnry, taskdl.exe, taskse.exe and msg/m_*.wnry. c.wnry (780 bytes, plaintext) has these fields: offset 0xE4 = onion list 'gx7ekbenv2riucmf.onion;57g7spgrzlojinas.onion;xxlvbrloxvriy2c5.onion;76jdd2ir2embyv47.onion;cwwnhwhlz52maqm7.onion;' and offset 0x1DE = 'https://dist.torproject.org/torbrowser/6.5.1/tor-win32-0.2.9.10.zip'. The bitcoin address slot sits at the start of c.wnry and is filled at runtime. The dropper holds 3 hardcoded BTC addresses: 115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn, 12t9YDPgwueZ9NyMgw519p7AA8isjr6SMw and 13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94. The dropper imports rand/srand, which suggests one is chosen at random (inferred). s.wnry is a ZIP with Tor/tor.exe plus OpenSSL, libevent and zlib DLLs. No DGA is present."
+    },
+    {
+      "title": "Network indicators",
+      "body": "High: gx7ekbenv2riucmf[.]onion, 57g7spgrzlojinas[.]onion, xxlvbrloxvriy2c5[.]onion, 76jdd2ir2embyv47[.]onion, cwwnhwhlz52maqm7[.]onion (C2, port 80 via Tor; visible only in SOCKS requests on the local host). High: BTC addresses 115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn, 12t9YDPgwueZ9NyMgw519p7AA8isjr6SMw, 13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94. Medium: localhost TCP 127.0.0.1:9050 SOCKS5 listener opened by taskhsvc.exe, plus outbound Tor relay connections. Low: hxxps://dist[.]torproject[.]org/torbrowser/6.5.1/tor-win32-0.2.9.10[.]zip (legitimate Tor Project site). Low: hxxp://www[.]btcfrog[.]com/qr/bitcoinPNG.php?address=%s (third-party QR service shown in the UI). Low: google[.]com and en[.]wikipedia[.]org help links."
+    },
+    {
+      "title": "Host indicators",
+      "body": "Mutex: Global\\MsWinZonesCacheCounterMutexA (dropper string, used with OpenMutexA; a '%s%d' format string is present, which suggests a numeric suffix such as ...MutexA0, inferred). Files: tasksche.exe, the *.wnry set (b, c, r, s, t, u), taskdl.exe, taskse.exe, msg\\m_<lang>.wnry, TaskData\\Tor\\taskhsvc.exe, TaskData\\Tor\\tor.exe, @WanaDecryptor@.exe, @WanaDecryptor@.exe.lnk, @WanaDecryptor@.bmp, f.wnry, %08X.res, %08X.pky, %08X.eky and %08X.dky. Install paths: %s\\ProgramData and %s\\Intel (wide strings). Registry: Software\\WanaCrypt0r (wide string; RegCreateKeyW and RegSetValueExA imported). Commands: 'icacls . /grant Everyone:F /T /C /Q', 'attrib +h .', 'cmd.exe /c \"%s\"', and in u.wnry 'vssadmin delete shadows /all /quiet & wmic shadowcopy delete & bcdedit /set {default} bootstatuspolicy ignoreallfailures & bcdedit /set {default} recoveryenabled no & wbadmin delete catalog -quiet'. Service: CreateServiceA/StartServiceA imported, service name not recovered. Hashes: dropper SHA-256 ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa (MD5 84c82835a5d21bbcf75a61706d8ab549). u.wnry b9c5d4339809e0ad9a00d4d3dd26fdf44a32819a54abf846bb9b560d81391c25. t.wnry 97ebce49b14c46bebc9ec2448d00e1e397123b256e2be9eba5140688e7bc0ae6. s.wnry e18fdd912dfe5b45776e68d578c3af3547886cf1353d7086c8bee037436dff4b. c.wnry 055c7760512c98c8d51e4427227fe2a7ea3b34ee63178fe78631fa8aa6d15622. b.wnry d5e0e8694ddc0548d8e6b87c83d50f4ab85c1debadb106d6a6a794c3e746f4fa. r.wnry 402751fa49e0cb68fe052cb3db87b05e71c1d950984d339940cf6b29409f2a7c. taskdl.exe 4a468603fdcb7a2eb5770705898cf9ef37aade532a7964642ecd705a74794b79. taskse.exe 2ca2d550e603d74dedda03156023135b38da3630cb014e3d00b1263358c5f00d."
+    },
+    {
+      "title": "Detection candidates",
+      "body": "DRAFT Suricata (local SOCKS5 CONNECT to a WannaCry onion; works only where loopback or host traffic is captured): alert tcp any any -> any 9050 (msg:\"DRAFT WannaCry SOCKS5 CONNECT to known onion C2\"; flow:to_server,established; content:\"|05 01 00 03|\"; depth:4; pcre:\"/^\\x05\\x01\\x00\\x03.(gx7ekbenv2riucmf|57g7spgrzlojinas|xxlvbrloxvriy2c5|76jdd2ir2embyv47|cwwnhwhlz52maqm7)\\.onion\\x00\\x50/s\"; sid:9000001; rev:1;) FP risk: low. Limitation: loopback traffic is rarely seen by network sensors. DRAFT Suricata (Tor fallback download): alert http any any -> any any (msg:\"DRAFT possible WannaCry Tor bundle fetch\"; content:\"/torbrowser/6.5.1/tor-win32-0.2.9.10.zip\"; http_uri; sid:9000002; rev:1;) FP risk: medium, because legitimate users download this file. Over HTTPS it is visible only via TLS SNI dist.torproject.org. DRAFT Sigma: process_creation where Image endswith '\\TaskData\\Tor\\taskhsvc.exe', or CommandLine contains 'icacls . /grant Everyone:F /T /C /Q', or Image endswith '\\tasksche.exe'. FP risk: low. DRAFT YARA rule MAL_WannaCry_Dropper_Config_20261214: strings $a=\"WNcry@2ol7\" ascii; $b=\"Global\\\\MsWinZonesCacheCounterMutexA\" ascii; $c=\"tasksche.exe\" ascii; $d=\"115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn\" ascii; $e=\"gx7ekbenv2riucmf.onion\" ascii; $f=\"icacls . /grant Everyone:F /T /C /Q\" ascii; condition: uint16(0)==0x5A4D and 3 of them. FP risk: low (strings are family-specific; the c.wnry onion string matches only in dropped or unpacked files)."
+    }
+  ],
+  "findings": [
+    {
+      "claim": "Embedded resource ZIP encrypted with password WNcry@2ol7 contains config and components",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "PK header at file offset 0x100f0 in .rsrc; string 'WNcry@2ol7' in dropper; 7z extraction with that password produced 36 files",
+      "attack_id": "T1027",
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "C2 is 5 Tor hidden services listed in c.wnry",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "c.wnry offset 0xE4: gx7ekbenv2riucmf.onion;57g7spgrzlojinas.onion;xxlvbrloxvriy2c5.onion;76jdd2ir2embyv47.onion;cwwnhwhlz52maqm7.onion;",
+      "attack_id": "T1090.003",
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "u.wnry connects through a local SOCKS5 proxy at 127.0.0.1:9050 to the onion host on port 80",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "u.wnry fcn.0040ba60: push 0x50, push 0x235a, push '127.0.0.1', call fcn.0040d8c0; fcn.0040d8c0 builds bytes 05 01 00 (0x40d930) and 05 01 00 03 (0x40d988-0x40d9a8); WS2_32 ordinal imports",
+      "attack_id": "T1090",
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Bundled Tor client is dropped as TaskData\\Tor\\taskhsvc.exe and launched when the SOCKS port is unavailable",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "u.wnry fcn.0040b840: sprintf('%s\\%s\\%s','TaskData','Tor','taskhsvc.exe'/'tor.exe'); CreateProcessA at 0x40b9aa; s.wnry ZIP contains Tor/tor.exe",
+      "attack_id": "T1036.005",
+      "verify": true,
+      "from_binary": true
+    },
+    {
+      "claim": "Fallback Tor download URL from the legitimate Tor Project site is stored in the config",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "c.wnry offset 0x1DE: https://dist.torproject.org/torbrowser/6.5.1/tor-win32-0.2.9.10.zip",
+      "attack_id": "T1105",
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Three hardcoded bitcoin ransom addresses",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "dropper strings: 115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn, 12t9YDPgwueZ9NyMgw519p7AA8isjr6SMw, 13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94",
+      "attack_id": "T1486",
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Mutex Global\\MsWinZonesCacheCounterMutexA is used as a host marker",
+      "tier": "observed",
+      "confidence": "moderate",
+      "evidence": "dropper string near OpenMutexA usage and '%s%d' format; exact suffix not confirmed",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Deletes shadow copies and disables recovery",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "u.wnry string '/c vssadmin delete shadows /all /quiet & wmic shadowcopy delete & bcdedit ... recoveryenabled no & wbadmin delete catalog -quiet'",
+      "attack_id": "T1490",
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "This dropper has no SMB exploitation or kill-switch domain; it imports no network APIs",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "rabin2 -i on dropper: no WS2_32/WinINet imports; no http/IP strings other than those inside embedded payloads",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    }
+  ],
+  "iocs": [
+    {
+      "type": "sha256",
+      "value": "ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa",
+      "context": "Dropper/encryptor sample (MD5 84c82835a5d21bbcf75a61706d8ab549)",
+      "fidelity": "high"
+    },
+    {
+      "type": "sha256",
+      "value": "b9c5d4339809e0ad9a00d4d3dd26fdf44a32819a54abf846bb9b560d81391c25",
+      "context": "u.wnry (@WanaDecryptor@.exe, Tor C2 client), from embedded resource ZIP",
+      "fidelity": "high"
+    },
+    {
+      "type": "sha256",
+      "value": "97ebce49b14c46bebc9ec2448d00e1e397123b256e2be9eba5140688e7bc0ae6",
+      "context": "t.wnry, from embedded resource ZIP",
+      "fidelity": "high"
+    },
+    {
+      "type": "sha256",
+      "value": "e18fdd912dfe5b45776e68d578c3af3547886cf1353d7086c8bee037436dff4b",
+      "context": "s.wnry (Tor bundle ZIP)",
+      "fidelity": "high"
+    },
+    {
+      "type": "sha256",
+      "value": "055c7760512c98c8d51e4427227fe2a7ea3b34ee63178fe78631fa8aa6d15622",
+      "context": "c.wnry config (original, before runtime modification)",
+      "fidelity": "high"
+    },
+    {
+      "type": "sha256",
+      "value": "d5e0e8694ddc0548d8e6b87c83d50f4ab85c1debadb106d6a6a794c3e746f4fa",
+      "context": "b.wnry (ransom wallpaper bitmap)",
+      "fidelity": "high"
+    },
+    {
+      "type": "sha256",
+      "value": "402751fa49e0cb68fe052cb3db87b05e71c1d950984d339940cf6b29409f2a7c",
+      "context": "r.wnry (ransom readme text)",
+      "fidelity": "high"
+    },
+    {
+      "type": "sha256",
+      "value": "4a468603fdcb7a2eb5770705898cf9ef37aade532a7964642ecd705a74794b79",
+      "context": "taskdl.exe",
+      "fidelity": "high"
+    },
+    {
+      "type": "sha256",
+      "value": "2ca2d550e603d74dedda03156023135b38da3630cb014e3d00b1263358c5f00d",
+      "context": "taskse.exe",
+      "fidelity": "high"
+    },
+    {
+      "type": "domain",
+      "value": "gx7ekbenv2riucmf[.]onion",
+      "context": "c.wnry offset 0xE4; Tor C2 reached via SOCKS5 127.0.0.1:9050, port 80 (u.wnry fcn.0040ba60)",
+      "fidelity": "high"
+    },
+    {
+      "type": "domain",
+      "value": "57g7spgrzlojinas[.]onion",
+      "context": "c.wnry onion list; Tor C2",
+      "fidelity": "high"
+    },
+    {
+      "type": "domain",
+      "value": "xxlvbrloxvriy2c5[.]onion",
+      "context": "c.wnry onion list; Tor C2",
+      "fidelity": "high"
+    },
+    {
+      "type": "domain",
+      "value": "76jdd2ir2embyv47[.]onion",
+      "context": "c.wnry onion list; Tor C2",
+      "fidelity": "high"
+    },
+    {
+      "type": "domain",
+      "value": "cwwnhwhlz52maqm7[.]onion",
+      "context": "c.wnry onion list; Tor C2",
+      "fidelity": "high"
+    },
+    {
+      "type": "ip",
+      "value": "127.0.0[.]1:9050",
+      "context": "u.wnry 0x421514 '127.0.0.1' with port 0x235a in fcn.0040ba10/fcn.0040ba60; local Tor SOCKS5 proxy",
+      "fidelity": "low"
+    },
+    {
+      "type": "url",
+      "value": "hxxps://dist[.]torproject[.]org/torbrowser/6.5.1/tor-win32-0.2.9.10[.]zip",
+      "context": "c.wnry offset 0x1DE; fallback Tor download; legitimate Tor Project host, so low fidelity",
+      "fidelity": "low"
+    },
+    {
+      "type": "url",
+      "value": "hxxp://www[.]btcfrog[.]com/qr/bitcoinPNG.php?address=%s",
+      "context": "u.wnry string; ransom UI QR-code image of the BTC address; third-party service",
+      "fidelity": "low"
+    },
+    {
+      "type": "url",
+      "value": "hxxps://www[.]google[.]com/search?q=how+to+buy+bitcoin",
+      "context": "u.wnry UI help link; legitimate",
+      "fidelity": "low"
+    },
+    {
+      "type": "url",
+      "value": "hxxps://en[.]wikipedia[.]org/wiki/Bitcoin",
+      "context": "u.wnry UI help link; legitimate",
+      "fidelity": "low"
+    },
+    {
+      "type": "path",
+      "value": "bitcoin:115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn",
+      "context": "dropper string; ransom payment address",
+      "fidelity": "high"
+    },
+    {
+      "type": "path",
+      "value": "bitcoin:12t9YDPgwueZ9NyMgw519p7AA8isjr6SMw",
+      "context": "dropper string; ransom payment address",
+      "fidelity": "high"
+    },
+    {
+      "type": "path",
+      "value": "bitcoin:13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94",
+      "context": "dropper string; ransom payment address",
+      "fidelity": "high"
+    },
+    {
+      "type": "mutex",
+      "value": "Global\\MsWinZonesCacheCounterMutexA",
+      "context": "dropper string used with OpenMutexA ('%s%d' suggests numeric suffix, e.g. ...MutexA0)",
+      "fidelity": "high"
+    },
+    {
+      "type": "path",
+      "value": "TaskData\\Tor\\taskhsvc.exe",
+      "context": "u.wnry fcn.0040b840; renamed tor.exe launched via CreateProcessA",
+      "fidelity": "high"
+    },
+    {
+      "type": "path",
+      "value": "tasksche.exe",
+      "context": "dropper string; installed copy name",
+      "fidelity": "medium"
+    },
+    {
+      "type": "path",
+      "value": "@WanaDecryptor@.exe / @WanaDecryptor@.bmp / *.wnry / %08X.res|pky|eky|dky",
+      "context": "dropper and u.wnry strings; dropped files",
+      "fidelity": "high"
+    },
+    {
+      "type": "path",
+      "value": "%ProgramData%\\<random> or %WINDIR%\\Intel",
+      "context": "dropper wide strings '%s\\ProgramData', '%s\\Intel'; install directories",
+      "fidelity": "medium"
+    },
+    {
+      "type": "registry",
+      "value": "HKLM|HKCU\\Software\\WanaCrypt0r",
+      "context": "dropper wide strings 'Software\\' + 'WanaCrypt0r'; RegCreateKeyW/RegSetValueExA imported",
+      "fidelity": "high"
+    }
+  ],
+  "ctf": null,
+  "sherlock": null,
+  "recognition": {
+    "recognized": true,
+    "believed_identity": "WannaCry / WanaCrypt0r 2.0 ransomware encryptor component (tasksche.exe), May 2017",
+    "basis": "In-binary evidence: the WanaCrypt0r and WNcry@2ol7 strings, the *.wnry file set, the @WanaDecryptor@ names and the MsWinZonesCacheCounterMutexA mutex. These overlap with publicly reported WannaCry. The SHA-256 also matches the widely reported sample."
+  },
+  "phases_completed": [
+    "triage",
+    "static",
+    "synthesis"
+  ],
+  "assumptions": [
+    "The PE timestamp (2010-11-20) is assumed to be forged or meaningless and was not used.",
+    "Used radare2 rather than Ghidra for targeted disassembly to save budget.",
+    "Hardcoded BTC addresses are reported as IOCs with type 'path' because the schema has no wallet type.",
+    "The precise C2 application-layer message format and the onion selection order were not fully reversed; the descriptions given are inferred from strings."
+  ],
+  "declined": [],
+  "open_questions": [
+    "Exact C2 request and response format sent over the SOCKS tunnel (fcn.0040ba60 callers) was not reversed.",
+    "The service name created via CreateServiceA was not recovered.",
+    "The suffix appended to the mutex name was not confirmed.",
+    "t.wnry (encrypted DLL payload) was not decrypted; it is not network-relevant."
+  ],
+  "budget_exhausted": false
+}

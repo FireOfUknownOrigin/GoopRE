@@ -1,0 +1,14 @@
+{
+  "id": "6abc48c1ace07d1c3fbc4816",
+  "name": "thefirsttest",
+  "band": "easy",
+  "diff": 1.5,
+  "qual": 4.4,
+  "writeups": 13,
+  "arch": "x86-64",
+  "lang": "C/C++",
+  "date": "2026-09-29",
+  "zip_sha256": "f2c1b24b150b2c901939bdd1264be2e7b9380cc1f632caed73adbf048ac93ffd",
+  "source": "https://crackmes.one/crackme/6abc48c1ace07d1c3fbc4816",
+  "zip_password": "crackmes.one"
+}

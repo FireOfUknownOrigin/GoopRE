@@ -1,0 +1,14 @@
+{
+  "id": "68ff42b82d267f28f69b78c8",
+  "name": "Matryoshka",
+  "band": "medium",
+  "diff": 2.3,
+  "qual": 5.1,
+  "writeups": 4,
+  "arch": "x86-64",
+  "lang": "C/C++",
+  "date": "2025-10-27",
+  "zip_sha256": "f0ae9c5d3784212ae0cb97c724204fc554a5ea91f07a02810393c7a93d8d523d",
+  "source": "https://crackmes.one/crackme/68ff42b82d267f28f69b78c8",
+  "zip_password": "crackmes.one"
+}

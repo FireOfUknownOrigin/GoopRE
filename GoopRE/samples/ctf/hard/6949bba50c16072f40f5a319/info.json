@@ -1,0 +1,14 @@
+{
+  "id": "6949bba50c16072f40f5a319",
+  "name": "Mind the Stack",
+  "band": "hard",
+  "diff": 4.0,
+  "qual": 5.8,
+  "writeups": 3,
+  "arch": "x86-64",
+  "lang": "C/C++",
+  "date": "2025-12-22",
+  "zip_sha256": "e08ea22ad0e45e50ae2b5a273f531201b261b996445fc232df892b2b1c33e766",
+  "source": "https://crackmes.one/crackme/6949bba50c16072f40f5a319",
+  "zip_password": "crackmes.one"
+}

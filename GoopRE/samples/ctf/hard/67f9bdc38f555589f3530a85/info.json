@@ -1,0 +1,14 @@
+{
+  "id": "67f9bdc38f555589f3530a85",
+  "name": "WeeperVM -- Level 1",
+  "band": "hard",
+  "diff": 5.0,
+  "qual": 5.5,
+  "writeups": 2,
+  "arch": "x86-64",
+  "lang": "C/C++",
+  "date": "2025-04-12",
+  "zip_sha256": "94ede023d904981f06a4096219d2e328a7aa0638cf57b9f41e2f66c4956c7f25",
+  "source": "https://crackmes.one/crackme/67f9bdc38f555589f3530a85",
+  "zip_password": "crackmes.one"
+}

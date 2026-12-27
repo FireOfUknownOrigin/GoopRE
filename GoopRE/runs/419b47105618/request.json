@@ -1,0 +1,7 @@
+{
+  "model": "claude-opus-5-5",
+  "sample": "historical/windows/wannacry/Ransomware.WannaCry.zip",
+  "disassembler": "Ghidra",
+  "analysis_type": "network-iocs",
+  "profile": "profiles/network-iocs.md"
+}

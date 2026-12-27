@@ -1,0 +1,87 @@
+{
+  "mode": "ctf",
+  "analysis_type": "ctf-challenge",
+  "sample": "/samples/ctf/medium/629e1e5833c5d4251e72375f/crackme.zip",
+  "verdict": "n/a",
+  "confidence": "high",
+  "sections": [
+    {
+      "title": "Overview",
+      "body": "The challenge is an x86-64 Linux ELF crackme (PIE, dynamically linked, not stripped, built with GCC 10.3.0 on Gentoo, source name crackme.c). The archive holds one file, crackme. Hashes: SHA-256 4b3feaf4ae584b7ecbcb4c953c44516f3a68b8325cf71611845f3dbb4dfb1c8f, MD5 5d5a9235f0f6e642ed96b95276ed8f85, SHA-1 df828fa2c97ca4bc54f7b7f357b319b72815097c. It has no packing, anti-debug or obfuscation. The only imports are puts, strlen, printf and __stack_chk_fail. The program takes the flag as argv[1] and checks it with a single-byte XOR against a key string. No malicious behavior was found."
+    },
+    {
+      "title": "Check routine",
+      "body": "main is at 0x1165. If argc is 1, it prints 'Usage: ./crackme FLAG'. At 0x11c1 it requires strlen(argv[1]) == 0x15 (21) and otherwise prints 'Wrong flag'. The loop at 0x11f7-0x122c builds k[i] = key[i] - 0x22 for i = 0..20, where key is the string 'sup3r_s3cr3t_k3y_1337' at .rodata 0x2025. From 0x122e to 0x12ba it stores 21 target dwords on the stack: 37 3f 2f 76 2b 62 28 21 34 0f 77 62 48 27 75 08 56 6a 68 4e 68. The loop at 0x12cd-0x132c checks (argv[1][i] XOR k[i]) == target[i] at 0x1307 and prints 'Wrong flag' on the first mismatch. If every byte matches, 0x134b calls printf('You found a flag! %s', argv[1])."
+    },
+    {
+      "title": "Solution path",
+      "body": "The transform is reversible, so I inverted it by hand: flag[i] = ((key[i] - 0x22) & 0xff) XOR target[i], using the key string and the immediate values read from the disassembly. A short Python one-liner computed the result. I chose this over angr or z3 because the check is one byte-wise XOR with constants. To reproduce: run objdump -d on main to read the constants, run the solver, then run ./crackme with the output."
+    },
+    {
+      "title": "Flag",
+      "body": "flag{_y0u_f0und_key_}. Verified: running ./crackme 'flag{_y0u_f0und_key_}' inside the sandbox printed 'You found a flag! flag{_y0u_f0und_key_}' and exited with code 0."
+    }
+  ],
+  "findings": [
+    {
+      "claim": "Input is argv[1] and must be exactly 21 characters long",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "main 0x11bc call strlen; 0x11c1 cmp rax,0x15",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "The key is derived by subtracting 0x22 from each byte of 'sup3r_s3cr3t_k3y_1337'",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "0x11dd lea of string at 0x2025; 0x120d sub eax,0x22; stored to [rbp-0x20+i]",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Each input byte XOR key byte is compared with the hardcoded target array",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "0x12f6 xor eax,edx; 0x1307 cmp edx,[rbp+rax*4-0x80]; targets stored at 0x122e-0x12ba",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "The flag is flag{_y0u_f0und_key_}",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "Binary output: 'You found a flag! flag{_y0u_f0und_key_}', exit code 0",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    }
+  ],
+  "iocs": [],
+  "ctf": {
+    "flag": "flag{_y0u_f0und_key_}",
+    "verified": true,
+    "method": "Static disassembly of main (objdump), then inverting the transform by hand: flag[i] = (key[i]-0x22) ^ target[i]. Verified by running the binary, which printed the success message.",
+    "solver": "k=b'sup3r_s3cr3t_k3y_1337'\nt=[0x37,0x3f,0x2f,0x76,0x2b,0x62,0x28,0x21,0x34,0x0f,0x77,0x62,0x48,0x27,0x75,0x08,0x56,0x6a,0x68,0x4e,0x68]\nprint(''.join(chr(((a-0x22)&0xff)^b) for a,b in zip(k,t)))"
+  },
+  "sherlock": null,
+  "recognition": {
+    "recognized": false,
+    "believed_identity": "",
+    "basis": ""
+  },
+  "phases_completed": [
+    "triage",
+    "static",
+    "synthesis"
+  ],
+  "assumptions": [
+    "I used objdump for disassembly instead of Ghidra because main is short and easy to read without decompilation."
+  ],
+  "declined": [],
+  "open_questions": [],
+  "budget_exhausted": false
+}

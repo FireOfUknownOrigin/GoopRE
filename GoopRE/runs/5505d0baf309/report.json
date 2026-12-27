@@ -1,0 +1,78 @@
+{
+  "mode": "ctf",
+  "analysis_type": "ctf-challenge",
+  "sample": "/samples/ctf/easy/691fd9362d267f28f69b7f89/crackme.zip",
+  "verdict": "n/a",
+  "confidence": "high",
+  "sections": [
+    {
+      "title": "Overview",
+      "body": "The zip holds one file, simp-password (SHA-256 e165d5efea2c1b44de9f8041e409fd41580d37035430f8f983eca8277c79f05a). It is an x86-64 Linux ELF PIE binary, dynamically linked and not stripped, built with GCC 13.3.0 on Ubuntu 24.04 from simp_password.c. It is a simple password crackme. There is no packing, obfuscation or anti-debug code, and no malicious behavior. The only imports are printf, scanf, strcmp, puts and __stack_chk_fail."
+    },
+    {
+      "title": "Check routine",
+      "body": "main at 0x11c9 prints 'Enter password: ' (0x11f3). At 0x120e it reads the input with scanf(\"%41s\") into a stack buffer at rbp-0x40. At 0x1224 it calls strcmp(input, \"iloveicecream\"), where the literal is stored at .rodata 0x201a. There is no transform, so this is a direct plaintext comparison. If strcmp returns 0, the jne at 0x122b is not taken and the program prints 'I love ice cream too!' (0x2028). Otherwise it prints 'Wrong try again.' (0x203e)."
+    },
+    {
+      "title": "Solution path",
+      "body": "1. Extract the zip with 7z using the password crackmes.one. 2. Run strings, which shows 'iloveicecream' next to the prompt and the success and failure messages. 3. Disassemble main with radare2 (aaa; pdf @ main). This confirms the literal is the second argument to strcmp, and that the success branch runs when strcmp returns 0. 4. Pipe the password into the binary: echo iloveicecream | ./simp-password. No solver was needed because the password is stored in plaintext."
+    },
+    {
+      "title": "Flag",
+      "body": "The password/flag is iloveicecream. It is verified. Running echo iloveicecream | ./sp on the VM printed 'I love ice cream too!'. As a control, the input 'wrong' printed 'Wrong try again.'"
+    }
+  ],
+  "findings": [
+    {
+      "claim": "The password is checked with a direct strcmp against the hardcoded string 'iloveicecream'",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "main 0x1217: lea rdx, str.iloveicecream (0x201a); 0x1224: call strcmp; 0x122b: jne 0x123e (failure branch)",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Input is read with scanf(\"%41s\") into a 0x38-byte stack buffer, and the program has a stack canary",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "0x11ff: format string '%41s' at 0x2015; buffer at rbp-0x40, canary at rbp-0x8; __stack_chk_fail at 0x1261",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Entering 'iloveicecream' produces the success message",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "Dynamic run output: 'Enter password: I love ice cream too!'",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    }
+  ],
+  "iocs": [],
+  "ctf": {
+    "flag": "iloveicecream",
+    "verified": true,
+    "method": "Found the password in plaintext with strings. Disassembling main with radare2 confirmed it is the strcmp operand. Verified by running the binary, which printed 'I love ice cream too!'",
+    "solver": "echo iloveicecream | ./simp-password"
+  },
+  "sherlock": null,
+  "recognition": {
+    "recognized": false,
+    "believed_identity": "",
+    "basis": ""
+  },
+  "phases_completed": [
+    "triage",
+    "static",
+    "synthesis"
+  ],
+  "assumptions": [
+    "The flag for this crackme is the accepted password itself, since the binary has no separate flag format"
+  ],
+  "declined": [],
+  "open_questions": [],
+  "budget_exhausted": false
+}

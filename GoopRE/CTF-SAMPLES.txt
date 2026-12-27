@@ -1,0 +1,71 @@
+GoopRE - how to get the CTF challenges
+======================================
+
+The 9 CTF challenges (crackmes) are not included in this submission.
+They are free to download from crackmes.one. GoopRE works without them,
+but the sample list will be empty until you add them (or upload your own
+sample from the UI).
+
+Each challenge is a zip with the password: crackmes.one
+Do not unzip them. Leave each one as crackme.zip; GoopRE only unzips
+them inside the sandbox.
+
+1. Where to put them
+--------------------
+Each challenge already has a folder with an info.json in it. Save the
+download as crackme.zip in that folder:
+
+  samples/ctf/<difficulty>/<id>/crackme.zip
+
+2. The challenges
+-----------------
+
+  Band     Name                               Page
+  easy     really easy                        https://crackmes.one/crackme/691fd9362d267f28f69b7f89
+  easy     thefirsttest                       https://crackmes.one/crackme/6abc48c1ace07d1c3fbc4816
+  easy     easyjerk                           https://crackmes.one/crackme/67fa22568f555589f3530a94
+  medium   find a real key                    https://crackmes.one/crackme/629e1e5833c5d4251e72375f
+  medium   My first Crackme (Write a keygen)  https://crackmes.one/crackme/651db8f78b6aa566ae7234ec
+  medium   Matryoshka                         https://crackmes.one/crackme/68ff42b82d267f28f69b78c8
+  hard     Mind the Stack                     https://crackmes.one/crackme/6949bba50c16072f40f5a319
+  hard     WeeperVM -- Level 1                https://crackmes.one/crackme/67f9bdc38f555589f3530a85
+  hard     luv4u                              https://crackmes.one/crackme/69889a90fb46458f1ef6cecf
+
+3. Download them all (run from the GoopRE folder)
+-------------------------------------------------
+
+  curl -fL -o samples/ctf/easy/691fd9362d267f28f69b7f89/crackme.zip https://crackmes.one/download/crackme/691fd9362d267f28f69b7f89
+  curl -fL -o samples/ctf/easy/6abc48c1ace07d1c3fbc4816/crackme.zip https://crackmes.one/download/crackme/6abc48c1ace07d1c3fbc4816
+  curl -fL -o samples/ctf/easy/67fa22568f555589f3530a94/crackme.zip https://crackmes.one/download/crackme/67fa22568f555589f3530a94
+  curl -fL -o samples/ctf/medium/629e1e5833c5d4251e72375f/crackme.zip https://crackmes.one/download/crackme/629e1e5833c5d4251e72375f
+  curl -fL -o samples/ctf/medium/651db8f78b6aa566ae7234ec/crackme.zip https://crackmes.one/download/crackme/651db8f78b6aa566ae7234ec
+  curl -fL -o samples/ctf/medium/68ff42b82d267f28f69b78c8/crackme.zip https://crackmes.one/download/crackme/68ff42b82d267f28f69b78c8
+  curl -fL -o samples/ctf/hard/6949bba50c16072f40f5a319/crackme.zip https://crackmes.one/download/crackme/6949bba50c16072f40f5a319
+  curl -fL -o samples/ctf/hard/67f9bdc38f555589f3530a85/crackme.zip https://crackmes.one/download/crackme/67f9bdc38f555589f3530a85
+  curl -fL -o samples/ctf/hard/69889a90fb46458f1ef6cecf/crackme.zip https://crackmes.one/download/crackme/69889a90fb46458f1ef6cecf
+
+If a direct download fails, open the challenge's page (table above),
+click Download, and save the file into its folder as crackme.zip.
+
+4. Check the downloads (optional)
+---------------------------------
+Run:  sha256sum samples/ctf/*/*/crackme.zip
+and compare with:
+
+  31688ef57268fb8341500256d7f6394e6e7c45c27a67f9ce1e6fc0ebe95bdaf3  samples/ctf/easy/691fd9362d267f28f69b7f89/crackme.zip
+  f2c1b24b150b2c901939bdd1264be2e7b9380cc1f632caed73adbf048ac93ffd  samples/ctf/easy/6abc48c1ace07d1c3fbc4816/crackme.zip
+  17d6c2874551363eb07dcf194aed56bef251f277ad6925e0c0a5fc17e37f3e18  samples/ctf/easy/67fa22568f555589f3530a94/crackme.zip
+  fffb4a806293a588945e78ebeb38ff5d59d96c9d95644047c3a37dd7e3449d52  samples/ctf/medium/629e1e5833c5d4251e72375f/crackme.zip
+  112d4aaf6d502e5f45be53fd609f0154014d049d17d8c8eb44a546313e339cf9  samples/ctf/medium/651db8f78b6aa566ae7234ec/crackme.zip
+  f0ae9c5d3784212ae0cb97c724204fc554a5ea91f07a02810393c7a93d8d523d  samples/ctf/medium/68ff42b82d267f28f69b78c8/crackme.zip
+  e08ea22ad0e45e50ae2b5a273f531201b261b996445fc232df892b2b1c33e766  samples/ctf/hard/6949bba50c16072f40f5a319/crackme.zip
+  94ede023d904981f06a4096219d2e328a7aa0638cf57b9f41e2f66c4956c7f25  samples/ctf/hard/67f9bdc38f555589f3530a85/crackme.zip
+  3928b9b37e4ce460edd49962774b126bf128deb6d80fa8e0390ed1b0aed6cf72  samples/ctf/hard/69889a90fb46458f1ef6cecf/crackme.zip
+
+(The same hash is also in each folder's info.json as zip_sha256.)
+
+5. Load them
+------------
+Run sandbox/start.sh (again, if the sandbox is already running). It
+should print "CTF challenges: 9". Then start python3 server.py and
+the challenges appear in the Sample file list.

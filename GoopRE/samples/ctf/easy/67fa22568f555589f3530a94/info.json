@@ -1,0 +1,14 @@
+{
+  "id": "67fa22568f555589f3530a94",
+  "name": "easyjerk",
+  "band": "easy",
+  "diff": 1.8,
+  "qual": 5.0,
+  "writeups": 12,
+  "arch": "x86-64",
+  "lang": "C/C++",
+  "date": "2025-04-12",
+  "zip_sha256": "17d6c2874551363eb07dcf194aed56bef251f277ad6925e0c0a5fc17e37f3e18",
+  "source": "https://crackmes.one/crackme/67fa22568f555589f3530a94",
+  "zip_password": "crackmes.one"
+}

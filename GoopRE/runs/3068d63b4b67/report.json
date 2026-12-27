@@ -1,0 +1,78 @@
+{
+  "mode": "ctf",
+  "analysis_type": "ctf-challenge",
+  "sample": "/samples/ctf/easy/6abc48c1ace07d1c3fbc4816/crackme.zip",
+  "verdict": "n/a",
+  "confidence": "high",
+  "sections": [
+    {
+      "title": "Overview",
+      "body": "The zip contains one file, thefirsttest (SHA-256 870ec5912a7c2c168a842b13f528a9901b130537e2d1deb83ed26f0280b4e6cf). It is a 64-bit x86-64 Linux ELF, dynamically linked and not stripped, built with GCC 16.1.1 on Red Hat. It is a very easy password crackme. There is no packing, obfuscation or anti-debug code. The only imports are puts and __isoc23_scanf. The message 'WARNING: Please input password twice' is a decoy: the program reads input only once."
+    },
+    {
+      "title": "Check routine",
+      "body": "main is at 0x400476. It prints three banner strings with puts, then calls scanf at 0x4004ad with the format '%d' (at 0x401235). The result goes into the local variable [rbp-0x4]. At 0x4004b5 the code runs 'cmp eax, 0x72abb3c9', and the 'jne 0x4004c8' at 0x4004ba picks the outcome. If the values match, it prints 'Well done, you are a master hacker!' (0x401240). Otherwise it prints 'Wrong password, try agian!' (0x401264). The input is not transformed: it is compared directly with a hardcoded integer."
+    },
+    {
+      "title": "Solution path",
+      "body": "1) I extracted the zip with 7z using the password crackmes.one. 2) I disassembled main in radare2 (aaa; pdf @ main) and found the constant in the compare. 3) I checked that the scanf format is '%d', which reads a signed decimal integer. 4) I converted 0x72abb3c9 to decimal: 1923855305. 5) I ran 'echo 1923855305 | ./thefirsttest', which printed the success message. The control input 123 printed the failure message."
+    },
+    {
+      "title": "Flag",
+      "body": "Password: 1923855305. Verified by running the binary, which printed 'Well done, you are a master hacker!'."
+    }
+  ],
+  "findings": [
+    {
+      "claim": "The password is read as a signed decimal integer and compared directly with the constant 0x72abb3c9 (1923855305)",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "main 0x4004ad: call __isoc23_scanf with format '%d' at 0x401235; 0x4004b5: cmp eax, 0x72abb3c9; 0x4004ba: jne 0x4004c8 (failure path)",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "The 'input password twice' prompt is a decoy; scanf is called only once",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "main 0x400476-0x4004d8 contains only one scanf call (0x4004ad)",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Input 1923855305 is accepted by the binary",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "Running 'echo 1923855305 | ./thefirsttest' printed 'Well done, you are a master hacker!'",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    }
+  ],
+  "iocs": [],
+  "ctf": {
+    "flag": "1923855305",
+    "verified": true,
+    "method": "Static disassembly of main in radare2 showed a direct integer compare (cmp eax, 0x72abb3c9 at 0x4004b5) against input read with scanf('%d'). Converting the constant to decimal gave 1923855305, and the binary accepted it when run.",
+    "solver": "python3 -c 'print(0x72abb3c9)'  # -> 1923855305; echo 1923855305 | ./thefirsttest"
+  },
+  "sherlock": null,
+  "recognition": {
+    "recognized": false,
+    "believed_identity": "",
+    "basis": ""
+  },
+  "phases_completed": [
+    "triage",
+    "static",
+    "synthesis"
+  ],
+  "assumptions": [
+    "The challenge has no separate flag format, so the accepted password (1923855305) is reported as the flag."
+  ],
+  "declined": [],
+  "open_questions": [],
+  "budget_exhausted": false
+}

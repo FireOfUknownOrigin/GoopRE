@@ -1,0 +1,95 @@
+{
+  "mode": "ctf",
+  "analysis_type": "ctf-challenge",
+  "sample": "/samples/ctf/medium/651db8f78b6aa566ae7234ec/crackme.zip",
+  "verdict": "n/a",
+  "confidence": "high",
+  "sections": [
+    {
+      "title": "Overview",
+      "body": "This is a keygen-style crackme. The binary is crackme (SHA-256 7dbab9612de95f59a91b07b7a3fbf6e741a18242a876e1f258927961860b28bc), a stripped x86-64 PIE ELF built with GCC 11.4 on Ubuntu 22.04. Its only imports are puts and strlen. It has no packing, no obfuscation and no anti-debug checks. The key is passed as argv[1]. The binary prints 'Access granted!' or 'Invalid key!' (or 'Usage: <key>'). There is no hardcoded flag; the goal is a valid key."
+    },
+    {
+      "title": "Check routine",
+      "body": "main (0x1304) requires argc == 2. It then calls format_check at 0x126e and sum_check at 0x11c0 on argv[1]. Two globals, at 0x4010 (number of groups, 4) and 0x4014 (group length, 4), set the layout. format_check (0x126e) requires strlen == groups + groups*len - 1 = 19. It also requires s[len + i*(len+1)] == '-' for i = 0..2, which puts dashes at offsets 4, 9 and 14. sum_check (0x11c0) adds up the signed byte values of each 4-character group at offset 5*i. Each sum is passed to is_prime (0x1169). is_prime returns 0 for 0 and 1, and 0 if n % k == 0 for any k from 2 to n/2 - 1; otherwise it returns 1. Each sum must also be strictly greater than the previous one, which starts at 0 (cmp/jg at 0x1242-0x1245). The key is valid if all 4 group sums are prime and strictly increasing."
+    },
+    {
+      "title": "Solution path",
+      "body": "1) Extracted the zip and ran strings, which found only the status messages. 2) Disassembled the binary in radare2 and recovered the format and sum/prime constraints listed above. 3) Because the constraints are simple, wrote a small Python keygen instead of using a solver. It searches 4-character alphanumeric groups whose ASCII sum is prime and larger than the previous group's sum. 4) Ran the binary in the sandbox to check: './crackme 0001-0005-0007-000C' (sums 193, 197, 199, 210+... all prime and increasing per the keygen) and './crackme 65ZT-CF8Z-TRLG-IYSH' both print 'Access granted!'. 5) Negative test: './crackme 0007-0001-0005-000B' has decreasing sums and prints 'Invalid key!', which confirms the ordering rule. AAAA-AAAA-AAAA-AAAA (sum 260, not prime) is also rejected."
+    },
+    {
+      "title": "Flag",
+      "body": "There is no static flag; many keys are valid. A key verified to work against the binary is 0001-0005-0007-000C ('Access granted!'). A second verified key is 65ZT-CF8Z-TRLG-IYSH. Rule for a valid key: the format XXXX-XXXX-XXXX-XXXX, each group's ASCII sum prime, and the sums strictly increasing."
+    }
+  ],
+  "findings": [
+    {
+      "claim": "Key must be 19 characters with '-' at offsets 4, 9 and 14",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "fcn 0x126e: strlen compared with 4+4*4-1 at 0x12a7; cmp al,0x2d at 0x12e0 at index 4+5*i",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "title": "",
+      "claim": "Each 4-character group's byte sum must be prime (trial division in 2..n/2-1) and strictly increasing",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "fcn 0x11c0 sums the group bytes (0x11fd-0x1225), calls is_prime 0x1169 at 0x122c, and compares with the previous sum (jg) at 0x1245",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Key 0001-0005-0007-000C is accepted",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "Running ./crackme 0001-0005-0007-000C in the sandbox printed 'Access granted!'",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "No malicious behaviour; the binary is a purpose-built crackme",
+      "tier": "assessed",
+      "confidence": "high",
+      "evidence": "Imports are only puts, strlen and __libc_start_main; there is no file, network or process API",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    }
+  ],
+  "iocs": [
+    {
+      "type": "sha256",
+      "value": "7dbab9612de95f59a91b07b7a3fbf6e741a18242a876e1f258927961860b28bc",
+      "context": "crackme ELF (challenge binary, not malware)",
+      "fidelity": "low"
+    }
+  ],
+  "ctf": {
+    "flag": "0001-0005-0007-000C",
+    "verified": true,
+    "method": "Static reversing with radare2 of the format check (0x126e) and the prime-increasing group-sum check (0x11c0), then a Python keygen. Running the binary with the generated key printed 'Access granted!'. This is a keygen challenge, so any key that meets the constraints is valid (65ZT-CF8Z-TRLG-IYSH was also accepted).",
+    "solver": "import itertools\ndef isp(n):\n    if n in (0,1): return False\n    return all(n%k for k in range(2,n//2))\ncs='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'\nprev=0;groups=[]\nfor g in itertools.product(cs,repeat=4):\n    s=sum(map(ord,g))\n    if isp(s) and s>prev:\n        groups.append(''.join(g)); prev=s\n        if len(groups)==4: break\nprint('-'.join(groups))"
+  },
+  "sherlock": null,
+  "recognition": {
+    "recognized": false,
+    "believed_identity": "",
+    "basis": ""
+  },
+  "phases_completed": [
+    "triage",
+    "static",
+    "synthesis"
+  ],
+  "assumptions": [
+    "The challenge is a keygen with no single fixed flag; a verified valid key is reported as the flag."
+  ],
+  "declined": [],
+  "open_questions": [],
+  "budget_exhausted": false
+}

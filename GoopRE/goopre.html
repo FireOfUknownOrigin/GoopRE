@@ -1,0 +1,1614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GoopRE</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #1B201C;
+      --silver: #939C92;
+      --hi: #B5BDB3;
+      --sh: #6C756B;
+      --dk: #474E46;
+      --panel: #242A25;
+      --ink: #CCD2C9;
+      --mute: #96A093;
+      --green: #93CC8C;
+      --green2: #6FA86A;
+      --line: #6C756B;
+      --line2: #6C756B;
+      --ok: #93CC8C;
+      --bad: #E08A80;
+      --link: #A3D49C;
+      --term: #1F2520;
+      --chrome-ink: #1B201C;
+      --rule: #343B35;
+      --dim: #84987F;
+    }
+
+    * {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 12px/1.45 Verdana, Tahoma, Geneva, sans-serif;
+      overflow-x: clip;
+    }
+
+    a { color: var(--link); }
+    a:visited { color: #B3C9AE; }
+    a:hover { color: #E3E8E0; }
+
+    :focus-visible {
+      outline: 1px dotted var(--green);
+      outline-offset: 2px;
+    }
+
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 10px;
+    }
+
+    .banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px 24px;
+      border-bottom: 1px solid var(--sh);
+      padding: 4px 2px 8px;
+    }
+
+    .banner pre {
+      margin: 0;
+      font: 12px/1.15 'Lucida Console', 'Courier New', monospace;
+      color: var(--green);
+      white-space: pre;
+    }
+
+    .banner .goop {
+      color: #A9D8A2;
+    }
+
+    .banner .art {
+      display: flex;
+      gap: 18px;
+      align-items: flex-end;
+      overflow-x: auto;
+    }
+
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    .meta {
+      font: 11px/1.5 'Lucida Console', 'Courier New', monospace;
+      color: var(--mute);
+      text-align: right;
+    }
+
+    .meta b {
+      color: var(--silver);
+      font-weight: normal;
+    }
+
+    .cols {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      align-items: stretch;
+    }
+
+    .left {
+      flex: 999 1 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .right {
+      flex: 1 1 380px;
+      max-width: 100%;
+      display: flex;
+    }
+
+    .win {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--silver);
+      padding: 2px;
+      border: 1px solid;
+      border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+      box-shadow: inset -1px -1px 0 var(--sh), inset 1px 1px 0 #A7AFA5;
+    }
+
+    .tb {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #34503A;
+      color: #E3E8E0;
+      font: bold 11px/1 Tahoma, Verdana, sans-serif;
+      padding: 4px 5px;
+    }
+
+    .tb .x {
+      display: flex;
+      gap: 2px;
+    }
+
+    .tb .x i {
+      width: 14px;
+      height: 12px;
+      background: var(--silver);
+      border: 1px solid;
+      border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+    }
+
+    .body {
+      flex: 1;
+      background: var(--panel);
+      margin-top: 2px;
+      padding: 10px;
+      border: 1px solid;
+      border-color: var(--sh) var(--hi) var(--hi) var(--sh);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    fieldset {
+      border: 1px solid var(--sh);
+      margin: 0;
+      padding: 8px 10px 10px;
+    }
+
+    legend {
+      padding: 0 4px;
+      color: var(--silver);
+      font-weight: bold;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    label {
+      color: var(--silver);
+    }
+
+    select {
+      height: 24px;
+      padding: 0 2px;
+      background: var(--term);
+      color: var(--green);
+      font: 12px Verdana, Tahoma, sans-serif;
+      border: 2px solid;
+      border-color: var(--sh) var(--hi) var(--hi) var(--sh);
+      border-radius: 0;
+    }
+
+    select:disabled {
+      color: var(--sh);
+    }
+
+    optgroup {
+      background: var(--term);
+      color: var(--silver);
+      font-style: normal;
+    }
+
+    option {
+      color: var(--green);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 6px;
+    }
+
+    .upload {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      margin-top: 10px;
+      padding: 8px;
+      border: 1px dashed var(--sh);
+    }
+
+    .upload.drag {
+      border-color: var(--green);
+      background: var(--rule);
+    }
+
+    .upload .btn {
+      min-width: 0;
+    }
+
+    .upload .file-name {
+      flex: 1 1 200px;
+      color: var(--mute);
+      font: 11px/1.4 'Lucida Console', 'Courier New', monospace;
+      overflow-wrap: anywhere;
+    }
+
+    .upload .file-name.ok { color: var(--green); }
+    .upload .file-name.err { color: var(--bad); }
+
+    .note {
+      color: var(--mute);
+      font-size: 11px;
+    }
+
+    .btn {
+      min-width: 110px;
+      height: 26px;
+      padding: 0 12px;
+      background: var(--silver);
+      color: var(--chrome-ink);
+      font: bold 11px Tahoma, Verdana, sans-serif;
+      border: 2px solid;
+      border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+      border-radius: 0;
+      cursor: pointer;
+    }
+
+    .btn:active:not(:disabled) {
+      border-color: var(--dk) var(--hi) var(--hi) var(--dk);
+    }
+
+    .btn:disabled {
+      color: var(--sh);
+      text-shadow: 1px 1px 0 var(--hi);
+    }
+
+    .btn u {
+      text-decoration: underline;
+    }
+
+    .kv {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .kv th {
+      text-align: left;
+      font-weight: normal;
+      color: var(--mute);
+      width: 120px;
+      padding: 2px 8px 2px 0;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+
+    .kv td {
+      padding: 2px 0;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    .mono {
+      font-family: 'Lucida Console', 'Courier New', monospace;
+    }
+
+    .empty {
+      color: var(--mute);
+      font: 12px/1.5 'Lucida Console', 'Courier New', monospace;
+      margin: 0;
+      white-space: pre-wrap;
+    }
+
+    .sec {
+      margin-top: 8px;
+    }
+
+    .sec b {
+      display: block;
+      color: var(--green);
+      font: bold 12px 'Lucida Console', 'Courier New', monospace;
+    }
+
+    .sec b::before { content: '== '; }
+    .sec b::after { content: ' =='; }
+
+    .sec p {
+      margin: 2px 0 0;
+      color: var(--ink);
+      white-space: pre-wrap;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0;
+      padding: 4px 4px 0;
+      margin-top: 2px;
+    }
+
+    .tabs [role=tab] {
+      position: relative;
+      top: 1px;
+      height: 22px;
+      padding: 0 10px;
+      margin-right: -1px;
+      background: var(--silver);
+      color: var(--chrome-ink);
+      font: 11px Tahoma, Verdana, sans-serif;
+      border: 1px solid;
+      border-color: var(--hi) var(--dk) transparent var(--hi);
+      border-radius: 0;
+      cursor: pointer;
+    }
+
+    .tabs [aria-selected=true] {
+      height: 25px;
+      top: 1px;
+      font-weight: bold;
+      z-index: 1;
+      background: var(--silver);
+    }
+
+    .tabpane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--silver);
+      border: 1px solid;
+      border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+      padding: 6px;
+      gap: 6px;
+    }
+
+    .inset {
+      background: var(--term);
+      border: 2px solid;
+      border-color: var(--sh) var(--hi) var(--hi) var(--sh);
+    }
+
+    .inset.padded {
+      padding: 6px 8px;
+    }
+
+    .inset.grow {
+      flex: 1;
+    }
+
+    .stats {
+      width: 100%;
+      border-collapse: collapse;
+      font: 12px 'Lucida Console', 'Courier New', monospace;
+    }
+
+    .stats td {
+      padding: 3px 8px;
+      color: var(--ink);
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .stats td + td {
+      text-align: right;
+      color: var(--green);
+      white-space: nowrap;
+    }
+
+    .stats tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .rates {
+      padding: 4px 8px;
+      color: var(--mute);
+      font-size: 11px;
+      border-top: 1px solid var(--rule);
+    }
+
+    .term {
+      flex: 1;
+      min-height: 340px;
+      max-height: 60vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column-reverse;
+      padding: 6px 8px;
+      font: 12px/1.45 'Lucida Console', 'Courier New', monospace;
+      color: #C3D8BF;
+    }
+
+    .ln {
+      display: flex;
+      gap: 8px;
+    }
+
+    .ln .t {
+      color: var(--dim);
+      flex: none;
+    }
+
+    .ln .s {
+      flex: none;
+    }
+
+    .ln .x {
+      overflow-wrap: anywhere;
+    }
+
+    .s-harness { color: var(--green); }
+    .s-model   { color: var(--ink); }
+    .s-tool    { color: #D6CD86; }
+    .s-error   { color: var(--bad); }
+
+    .wait {
+      color: var(--dim);
+    }
+
+    .cap {
+      font: 11px Tahoma, Verdana, sans-serif;
+      color: var(--chrome-ink);
+    }
+
+    .intel {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .intel th {
+      background: var(--silver);
+      color: var(--chrome-ink);
+      font: bold 11px Tahoma, Verdana, sans-serif;
+      text-align: left;
+      padding: 3px 6px;
+      border: 1px solid;
+      border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+    }
+
+    .intel th.right-align {
+      text-align: right;
+    }
+
+    .intel td {
+      padding: 5px 6px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+    }
+
+    .intel td:last-child {
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .intel small {
+      display: block;
+      color: var(--mute);
+      font-size: 11px;
+    }
+
+    .status {
+      display: flex;
+      gap: 2px;
+      margin-top: 10px;
+      background: var(--silver);
+      padding: 2px;
+      font: 11px Tahoma, Verdana, sans-serif;
+      color: var(--chrome-ink);
+    }
+
+    .status span {
+      padding: 2px 6px;
+      border: 1px solid;
+      border-color: var(--sh) var(--hi) var(--hi) var(--sh);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status span:first-child {
+      flex: 1;
+    }
+
+    .blink {
+      color: var(--green);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .blink {
+        animation: blink 1s steps(1) infinite;
+      }
+
+      @keyframes blink {
+        50% { opacity: 0; }
+      }
+    }
+
+    @media (max-width: 600px) {
+      .status span:nth-child(n+3) {
+        display: none;
+      }
+
+      .meta {
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+
+<body>
+<div class="page">
+
+  <div class="banner">
+    <div class="art" aria-hidden="true">
+<pre>   ____                   ____  _____
+  / ___| ___   ___  _ __ |  _ \| ____|
+ | |  _ / _ \ / _ \| '_ \| |_) |  _|
+ | |_| | (_) | (_) | |_) |  _ &lt;| |___
+  \____|\___/ \___/| .__/|_| \_\_____|
+                   |_|  malware analysis harness</pre>
+<pre class="goop">     _.---._
+   .'  o O  '.
+  /   \_U_/   \
+ |  ~ ~ ~ ~ ~  |
+  '~.,_.~._,.~'
+      '   '</pre>
+    </div>
+
+    <h1 class="sr">GoopRE malware analysis harness</h1>
+
+    <div class="meta">
+      GoopRE <b>v0.1</b> :: sandboxed analysis<br>
+      server: <b id="srvLabel">connecting...</b> <span id="srvDot"></span><br>
+      samples only run in the sandbox
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="left">
+
+      <section class="win" aria-labelledby="cfgH">
+        <div class="tb">
+          <span id="cfgH">Analysis setup</span>
+          <span class="x" aria-hidden="true"><i></i><i></i></span>
+        </div>
+
+        <div class="body">
+          <fieldset>
+            <legend>Target</legend>
+            <div class="grid">
+              <div class="field">
+                <label for="model">LLM model:</label>
+                <select id="model"></select>
+              </div>
+              <div class="field">
+                <label for="sample">Sample file:</label>
+                <select id="sample"></select>
+              </div>
+              <div class="field">
+                <label for="disasm">Disassembler:</label>
+                <select id="disasm"></select>
+              </div>
+              <div class="field">
+                <label for="atype">Analysis type:</label>
+                <select id="atype"></select>
+              </div>
+            </div>
+
+            <div class="upload" id="dropZone">
+              <input type="file" id="fileInput" hidden>
+              <button type="button" class="btn" id="uploadBtn" accesskey="u"><u>U</u>pload sample...</button>
+              <label for="upMode">Kind:</label>
+              <select id="upMode">
+                <option value="historical">Malware (static only)</option>
+                <option value="ctf">CTF challenge</option>
+                <option value="sherlock">Sherlock case</option>
+              </select>
+              <span class="file-name" id="fileName" role="status">or drop a file here. It is hashed locally and only sent to the sandbox when you run.</span>
+            </div>
+          </fieldset>
+
+          <div class="row">
+            <span class="note">Runs execute in an isolated sandbox with no network access.</span>
+            <span class="buttons">
+              <button type="button" class="btn" id="runBtn" accesskey="r"><u>R</u>un analysis</button>
+              <button type="button" class="btn" id="stopBtn" accesskey="s" disabled><u>S</u>top</button>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section class="win" aria-labelledby="repH" style="flex: 1">
+        <div class="tb">
+          <span id="repH">Report</span>
+          <span class="x" aria-hidden="true"><i></i><i></i></span>
+        </div>
+
+        <div class="body">
+          <fieldset>
+            <legend>Run info</legend>
+            <table class="kv">
+              <tr><th>Status</th><td id="status" role="status">Not started</td></tr>
+              <tr><th>Sample</th><td class="mono" id="fSample"></td></tr>
+              <tr><th>Model</th><td id="fModel"></td></tr>
+              <tr><th>Disassembler</th><td id="fDisasm"></td></tr>
+              <tr><th>Analysis type</th><td id="fType"></td></tr>
+            </table>
+          </fieldset>
+
+          <fieldset style="flex: 1">
+            <legend>Findings</legend>
+            <div id="report" hidden></div>
+            <pre class="empty" id="reportEmpty">No report yet. Start a run; findings are written here
+when the model finishes. Progress is in the Output tab.</pre>
+          </fieldset>
+
+          <div class="row">
+            <span class="note" id="exportNote">Export is available once a report is in.</span>
+            <span class="buttons">
+              <button type="button" class="btn" id="exportMd" accesskey="m" disabled>Export <u>M</u>arkdown</button>
+              <button type="button" class="btn" id="exportJson" accesskey="j" disabled>Export <u>J</u>SON</button>
+            </span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <div class="right">
+      <section class="win" aria-label="Output and threat intel">
+        <div class="tb">
+          <span>Output</span>
+          <span><span id="liveDot"></span><span id="liveLabel">Idle</span></span>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Side panel">
+          <button type="button" role="tab" id="tabLive" aria-selected="true" aria-controls="panelLive">Live output</button>
+          <button type="button" role="tab" id="tabIntel" aria-selected="false" aria-controls="panelIntel">Threat intel</button>
+        </div>
+
+        <div class="tabpane" role="tabpanel" id="panelLive" aria-labelledby="tabLive">
+          <div class="inset">
+            <table class="stats">
+              <tr><td>Input tokens</td><td id="inTok">0</td></tr>
+              <tr><td>Output tokens</td><td id="outTok">0</td></tr>
+              <tr><td>Total tokens</td><td id="totTok">0</td></tr>
+              <tr><td>Estimated cost (USD)</td><td id="cost">0.0000</td></tr>
+            </table>
+            <div class="rates" id="rates"></div>
+          </div>
+
+          <div class="inset term" aria-live="polite">
+            <div id="log">
+              <div class="wait">C:\GoopRE&gt; waiting for sample<span class="blink">_</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tabpane" role="tabpanel" id="panelIntel" aria-labelledby="tabIntel" hidden>
+          <div class="inset padded">
+            <table class="kv">
+              <tr><th id="shaFor">SHA-256</th><td class="mono" id="sha"></td></tr>
+            </table>
+          </div>
+
+          <div class="inset grow">
+            <table class="intel">
+              <thead>
+                <tr><th>Service</th><th class="right-align">Lookup</th></tr>
+              </thead>
+              <tbody id="intelLinks"></tbody>
+            </table>
+          </div>
+
+          <div class="cap">Hash lookups only. The sample is never uploaded to these services.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="status" aria-hidden="true">
+    <span id="sbMain">Ready</span>
+    <span id="sbTok">0 tokens</span>
+    <span>GoopRE v0.1</span>
+  </div>
+
+</div>
+
+<script>
+(function () {
+
+  var CONFIG = {
+    apiBase: '',
+
+    models: [
+      { id: 'claude-opus-5-5',   label: 'Claude Opus 5.5',   inRate: null, outRate: null },
+      { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', inRate: null, outRate: null },
+      { id: 'claude-haiku-5-5',  label: 'Claude Haiku 5.5',  inRate: null, outRate: null },
+      { id: 'local',             label: 'Local model (self-hosted)', inRate: 0, outRate: 0 }
+    ],
+
+    maxUploadMB: 200,
+
+    disassemblers: ['Ghidra', 'IDA Pro', 'Binary Ninja', 'radare2', 'jadx', 'JEB'],
+
+    analysisTypes: [
+      { id: 'full-scope',    label: 'Full-Scope',      profile: 'profiles/full-scope.md',
+        modes: ['historical', 'sherlock', 'ctf'],
+        sections: ['Overview', 'Execution flow', 'Capabilities', 'Persistence and propagation',
+                   'Crypto and configuration', 'Anti-analysis', 'Indicators of compromise',
+                   'Detection candidates', 'Open questions'] },
+      { id: 'brief',         label: 'Brief',           profile: 'profiles/brief.md',
+        modes: ['historical', 'sherlock', 'ctf'],
+        sections: ['Overview', 'Key capabilities', 'Top indicators', 'Recommended next step'] },
+      { id: 'network-iocs',  label: 'Network and IOCs', profile: 'profiles/network-iocs.md',
+        modes: ['historical', 'sherlock'],
+        sections: ['Overview', 'Network behavior', 'Configuration', 'Network indicators',
+                   'Host indicators', 'Detection candidates'] },
+      { id: 'ctf-challenge', label: 'CTF Challenge',   profile: 'profiles/ctf-challenge.md',
+        modes: ['ctf'],
+        sections: ['Overview', 'Check routine', 'Solution path', 'Flag'] }
+    ],
+
+    demoSamples: [
+      { path: 'historical/sample-001.bin', category: 'Historical malware (pre-2022)', sha256: '' },
+      { path: 'historical/sample-002.dll', category: 'Historical malware (pre-2022)', sha256: '' },
+      { path: 'ctf/re-challenge-01.elf',   category: 'Reverse engineering CTF',       sha256: '' },
+      { path: 'ctf/re-challenge-02.exe',   category: 'Reverse engineering CTF',       sha256: '' },
+      { path: 'sherlock/case-01.zip',      category: 'HackTheBox Sherlock',           sha256: '' }
+    ]
+  };
+
+  var INTEL = [
+    ['VirusTotal',      'Multi-engine AV verdicts, relations and community notes', 'https://www.virustotal.com/gui/file/'],
+    ['Hybrid Analysis', 'Falcon Sandbox behavioural reports',                      'https://www.hybrid-analysis.com/sample/'],
+    ['Hatching Triage', 'Sandbox runs, signatures and config extraction',          'https://tria.ge/s?q='],
+    ['Joe Sandbox',     'Deep behavioural analysis reports',                       'https://www.joesandbox.com/search?q=']
+  ];
+
+  var state = {
+    samples: [],
+    lastReport: null,
+    serverSamples: [],
+    uploads: [],
+    running: false,
+    inTok: 0,
+    outTok: 0,
+    startTime: 0,
+    timer: null,
+    stream: null,
+    runId: null,
+    serverCost: null,
+    demo: location.protocol === 'file:' && !CONFIG.apiBase
+  };
+
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function fmt(n) {
+    return n.toLocaleString('en-US');
+  }
+
+  function makeOption(value, text) {
+    var o = document.createElement('option');
+    o.value = value;
+    o.textContent = text;
+    return o;
+  }
+
+  function loadSaved() {
+    try {
+      return JSON.parse(localStorage.getItem('goopre-sel') || '{}');
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveSelection() {
+    try {
+      localStorage.setItem('goopre-sel', JSON.stringify({
+        model: el('model').value,
+        sample: el('sample').value,
+        disasm: el('disasm').value,
+        atype: el('atype').value
+      }));
+    } catch (e) {}
+  }
+
+  function currentModel() {
+    return CONFIG.models.find(function (m) { return m.id === el('model').value; });
+  }
+
+  function currentType() {
+    return CONFIG.analysisTypes.find(function (t) { return t.id === el('atype').value; })
+      || CONFIG.analysisTypes[0];
+  }
+
+  function sampleMode(s) {
+    var known = ['historical', 'ctf', 'sherlock'];
+    if (known.includes(s.mode)) return s.mode;
+    var top = (s.path || '').split('/')[0];
+    return known.includes(top) ? top : 'historical';
+  }
+
+  function syncTypes() {
+    var sample = currentSample();
+    var mode = sample.path ? sampleMode(sample) : null;
+    var sel = el('atype');
+
+    Array.prototype.forEach.call(sel.options, function (o) {
+      var t = CONFIG.analysisTypes.find(function (x) { return x.id === o.value; });
+      o.disabled = !!mode && !t.modes.includes(mode);
+    });
+
+    if (sel.selectedOptions[0] && !sel.selectedOptions[0].disabled) return;
+
+    var fallback = mode === 'ctf' ? 'ctf-challenge' : 'full-scope';
+    sel.value = fallback;
+  }
+
+  function currentSample() {
+    var found = state.samples.find(function (s) { return s.path === el('sample').value; });
+    return found || { path: '', sha256: '' };
+  }
+
+
+  CONFIG.models.forEach(function (m) {
+    el('model').append(makeOption(m.id, m.label));
+  });
+
+  CONFIG.disassemblers.forEach(function (d) {
+    el('disasm').append(makeOption(d, d));
+  });
+
+  CONFIG.analysisTypes.forEach(function (t) {
+    el('atype').append(makeOption(t.id, t.label));
+  });
+
+  var saved = loadSaved();
+  if (saved.model) el('model').value = saved.model;
+  if (saved.disasm) el('disasm').value = saved.disasm;
+  if (saved.atype) el('atype').value = saved.atype;
+  if (!el('atype').value) el('atype').value = CONFIG.analysisTypes[0].id;
+
+
+  function fillSamples(list) {
+    state.serverSamples = list;
+    list = list.concat(state.uploads);
+    state.samples = list;
+
+    var sel = el('sample');
+    sel.textContent = '';
+
+    var groups = {};
+
+    list.forEach(function (s) {
+      var cat = s.category || 'Samples';
+
+      if (!groups[cat]) {
+        groups[cat] = document.createElement('optgroup');
+        groups[cat].label = cat;
+        sel.append(groups[cat]);
+      }
+
+      groups[cat].append(makeOption(s.path, s.label || s.path));
+    });
+
+    var prev = loadSaved();
+    var stillThere = list.some(function (s) { return s.path === prev.sample; });
+    if (prev.sample && stillThere) {
+      sel.value = prev.sample;
+    }
+
+    refresh();
+  }
+
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  function setFileNote(text, kind) {
+    var note = el('fileName');
+    note.textContent = text;
+    note.className = 'file-name' + (kind ? ' ' + kind : '');
+  }
+
+  async function sha256Hex(file) {
+    if (!window.crypto || !crypto.subtle) return '';
+    var digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest), function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  async function addUpload(file) {
+    if (!file || state.running) return;
+
+    if (file.size === 0) {
+      setFileNote(file.name + ' is empty.', 'err');
+      return;
+    }
+    if (file.size > CONFIG.maxUploadMB * 1048576) {
+      setFileNote(file.name + ' is larger than ' + CONFIG.maxUploadMB + ' MB.', 'err');
+      return;
+    }
+
+    setFileNote('Hashing ' + file.name + '...');
+
+    var sha = '';
+    try {
+      sha = await sha256Hex(file);
+    } catch (e) {
+      sha = '';
+    }
+
+    var path = 'upload/' + (sha ? sha.slice(0, 8) + '-' : Date.now() + '-') + file.name;
+    var existing = state.uploads.find(function (u) { return u.path === path; });
+
+    if (!existing) {
+      state.uploads.push({
+        path: path,
+        category: 'Uploaded (this session)',
+        mode: el('upMode').value,
+        sha256: sha,
+        file: file,
+        size: file.size,
+        serverPath: null
+      });
+    }
+
+    fillSamples(state.serverSamples);
+    el('sample').value = path;
+    refresh();
+
+    setFileNote(file.name + ' (' + fmtBytes(file.size) + ')' +
+      (sha ? ' :: sha256 ' + sha.slice(0, 16) + '...' : ' :: hash will be computed by the server'), 'ok');
+  }
+
+  function currentUpload() {
+    return state.uploads.find(function (u) { return u.path === el('sample').value; }) || null;
+  }
+
+  async function ensureUploaded(sample) {
+    if (!sample.file) return sample.path;
+    if (sample.serverPath) return sample.serverPath;
+
+    log('harness', 'Uploading ' + sample.file.name + ' (' + fmtBytes(sample.size) + ') to sample server');
+
+    var form = new FormData();
+    form.append('file', sample.file, sample.file.name);
+    form.append('mode', sample.mode);
+    form.append('sha256', sample.sha256);
+
+    var res = await fetch(CONFIG.apiBase + '/samples', { method: 'POST', body: form });
+    if (!res.ok) {
+      throw new Error('Upload failed: server answered ' + res.status);
+    }
+
+    var body = await res.json();
+    sample.serverPath = String(body.path || sample.path);
+    if (body.sha256 && !sample.sha256) {
+      sample.sha256 = String(body.sha256);
+      updateIntel();
+    }
+
+    log('harness', 'Upload complete: ' + sample.serverPath);
+    return sample.serverPath;
+  }
+
+  el('uploadBtn').addEventListener('click', function () {
+    el('fileInput').click();
+  });
+
+  el('fileInput').addEventListener('change', function () {
+    addUpload(this.files[0]);
+    this.value = '';
+  });
+
+  el('upMode').addEventListener('change', function () {
+    var u = currentUpload();
+    if (u) {
+      u.mode = this.value;
+      u.serverPath = null;
+      refresh();
+    }
+  });
+
+  (function () {
+    var zone = el('dropZone');
+
+    ['dragenter', 'dragover'].forEach(function (type) {
+      zone.addEventListener(type, function (e) {
+        e.preventDefault();
+        if (!state.running) zone.classList.add('drag');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(function (type) {
+      zone.addEventListener(type, function (e) {
+        e.preventDefault();
+        zone.classList.remove('drag');
+      });
+    });
+
+    zone.addEventListener('drop', function (e) {
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) addUpload(files[0]);
+    });
+
+    ['dragover', 'drop'].forEach(function (type) {
+      window.addEventListener(type, function (e) { e.preventDefault(); });
+    });
+  })();
+
+  function setServer(ok, text) {
+    el('srvLabel').textContent = text;
+    el('srvLabel').style.color = ok ? 'var(--green)' : 'var(--bad)';
+  }
+
+
+  function updateMeters() {
+    var m = currentModel();
+    var total = state.inTok + state.outTok;
+
+    el('inTok').textContent = fmt(state.inTok);
+    el('outTok').textContent = fmt(state.outTok);
+    el('totTok').textContent = fmt(total);
+    el('sbTok').textContent = fmt(total) + ' tokens';
+
+    var priced = m.inRate != null && m.outRate != null;
+
+    if (state.serverCost != null) {
+      el('cost').textContent = state.serverCost.toFixed(4);
+      el('rates').textContent = m.label + ': cost as reported by Claude Code for this run.';
+    } else if (priced) {
+      var cost = (state.inTok / 1e6) * m.inRate + (state.outTok / 1e6) * m.outRate;
+      el('cost').textContent = cost.toFixed(4);
+      el('rates').textContent = m.label + ': $' + m.inRate + ' in / $' + m.outRate + ' out per 1M tokens';
+    } else {
+      el('cost').textContent = 'n/a';
+      el('rates').textContent = m.label + ': pricing not set. Add rates in CONFIG.models to see cost.';
+    }
+  }
+
+  function updateIntel() {
+    var sha = (currentSample().sha256 || '').trim();
+
+    el('shaFor').textContent = 'SHA-256';
+    el('sha').textContent = sha || '(not available: supplied by the sample server)';
+
+    var tbody = el('intelLinks');
+    tbody.textContent = '';
+
+    INTEL.forEach(function (entry) {
+      var name = entry[0];
+      var desc = entry[1];
+      var base = entry[2];
+
+      var tr = document.createElement('tr');
+      var nameCell = document.createElement('td');
+      var linkCell = document.createElement('td');
+
+      nameCell.textContent = name;
+      var small = document.createElement('small');
+      small.textContent = desc;
+      nameCell.append(small);
+
+      if (sha) {
+        var a = document.createElement('a');
+        a.href = base + encodeURIComponent(sha);
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = '[open]';
+        linkCell.append(a);
+      } else {
+        linkCell.textContent = '[no hash]';
+        linkCell.style.color = 'var(--sh)';
+      }
+
+      tr.append(nameCell, linkCell);
+      tbody.append(tr);
+    });
+  }
+
+  function refresh() {
+    el('fSample').textContent = el('sample').value;
+    el('fModel').textContent = currentModel().label;
+    el('fDisasm').textContent = el('disasm').value;
+
+    var up = currentUpload();
+    if (up) el('upMode').value = up.mode;
+
+    syncTypes();
+    var t = currentType();
+    el('fType').textContent = t.label + ' (' + t.profile + ')';
+
+    updateMeters();
+    updateIntel();
+    saveSelection();
+  }
+
+  ['model', 'sample', 'disasm', 'atype'].forEach(function (id) {
+    el(id).addEventListener('change', refresh);
+  });
+
+
+  function setStatus(text, color) {
+    el('status').textContent = text;
+    el('status').style.color = color || 'var(--ink)';
+  }
+
+  function setRunning(on) {
+    state.running = on;
+
+    el('runBtn').disabled = on;
+    el('stopBtn').disabled = !on;
+    el('sbMain').textContent = on ? 'Analysing ' + el('sample').value + '...' : 'Ready';
+    el('liveLabel').textContent = on ? 'Streaming' : 'Idle';
+
+    ['model', 'sample', 'disasm', 'atype', 'uploadBtn', 'upMode'].forEach(function (id) {
+      el(id).disabled = on;
+    });
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function log(src, text, inTokens, outTokens) {
+    if (!text) {
+      state.inTok += Number(inTokens) || 0;
+      state.outTok += Number(outTokens) || 0;
+      updateMeters();
+      return;
+    }
+
+    var secs = Math.round((Date.now() - state.startTime) / 1000);
+
+    var row = document.createElement('div');
+    row.className = 'ln';
+
+    var time = document.createElement('span');
+    time.className = 't';
+    time.textContent = pad2(Math.floor(secs / 60)) + ':' + pad2(secs % 60);
+
+    var known = ['harness', 'model', 'error'];
+    var srcSpan = document.createElement('span');
+    srcSpan.className = 's s-' + (known.includes(src) ? src : 'tool');
+    srcSpan.textContent = '[' + src + ']';
+
+    var msg = document.createElement('span');
+    msg.className = 'x';
+    msg.textContent = text;
+
+    row.append(time, srcSpan, msg);
+    el('log').append(row);
+
+    state.inTok += Number(inTokens) || 0;
+    state.outTok += Number(outTokens) || 0;
+    updateMeters();
+  }
+
+  function showReport(data) {
+    var sections = (data && data.sections) || [];
+    var t = currentType();
+
+    state.lastReport = {
+      goopre: {
+        version: '0.1',
+        exported_at: null,
+        demo: state.demo,
+        model: currentModel().id,
+        sample: el('sample').value,
+        sha256: currentSample().sha256 || '',
+        disassembler: el('disasm').value,
+        analysis_type: t.id,
+        profile: t.profile,
+        started_at: new Date(state.startTime).toISOString(),
+        finished_at: new Date().toISOString(),
+        input_tokens: state.inTok,
+        output_tokens: state.outTok,
+        cost_usd: el('cost').textContent
+      },
+      report: data
+    };
+
+    el('exportMd').disabled = false;
+    el('exportJson').disabled = false;
+    el('exportNote').textContent = 'Report ready to export.';
+
+    var report = el('report');
+    report.textContent = '';
+
+    sections.forEach(function (sec) {
+      var div = document.createElement('div');
+      div.className = 'sec';
+
+      var title = document.createElement('b');
+      title.textContent = sec.title;
+
+      var body = document.createElement('p');
+      body.textContent = sec.body;
+
+      div.append(title, body);
+      report.append(div);
+    });
+
+    report.hidden = false;
+    el('reportEmpty').hidden = true;
+  }
+
+
+  function exportName(ext) {
+    var g = state.lastReport.goopre;
+    var base = (g.sample.split('/').pop() || 'sample').replace(/[^A-Za-z0-9._-]+/g, '_');
+    var stamp = g.finished_at.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+    return 'goopre-' + base + '-' + g.analysis_type + '-' + stamp + '.' + ext;
+  }
+
+  function download(name, text, type) {
+    var blob = new Blob([text], { type: type });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  function cell(v) {
+    if (v == null || v === '') return '';
+    return String(v).replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
+  }
+
+  function mdTable(head, rows) {
+    if (!rows.length) return '_None._\n';
+    var out = '| ' + head.join(' | ') + ' |\n|' + head.map(function () { return '---'; }).join('|') + '|\n';
+    rows.forEach(function (r) { out += '| ' + r.map(cell).join(' | ') + ' |\n'; });
+    return out;
+  }
+
+  function mdList(title, items) {
+    if (!items || !items.length) return '';
+    return '\n## ' + title + '\n\n' + items.map(function (x) {
+      return '- ' + (typeof x === 'string' ? x : JSON.stringify(x));
+    }).join('\n') + '\n';
+  }
+
+  function toMarkdown(wrap) {
+    var g = wrap.goopre;
+    var r = wrap.report || {};
+    var md = '# GoopRE report: ' + g.sample + '\n\n';
+
+    if (g.demo) md += '> Demo run: placeholder content, not a real analysis.\n\n';
+
+    md += mdTable(['Field', 'Value'], [
+      ['Sample', g.sample],
+      ['SHA-256', g.sha256 || 'unknown'],
+      ['Mode', r.mode || ''],
+      ['Analysis type', g.analysis_type + ' (' + g.profile + ')'],
+      ['Verdict', r.verdict || ''],
+      ['Confidence', r.confidence || ''],
+      ['Model', g.model],
+      ['Disassembler', g.disassembler],
+      ['Started', g.started_at],
+      ['Finished', g.finished_at],
+      ['Tokens (in / out)', g.input_tokens + ' / ' + g.output_tokens],
+      ['Estimated cost (USD)', g.cost_usd]
+    ]);
+
+    (r.sections || []).forEach(function (sec) {
+      md += '\n## ' + sec.title + '\n\n' + (sec.body || '') + '\n';
+    });
+
+    md += '\n## Findings\n\n' + mdTable(
+      ['Claim', 'Tier', 'Confidence', 'Evidence', 'ATT&CK', 'From binary'],
+      (r.findings || []).map(function (f) {
+        return [f.claim, f.tier, f.confidence, f.evidence,
+                (f.attack_id || '') + (f.verify ? ' (verify)' : ''), f.from_binary ? 'yes' : 'no'];
+      }));
+
+    md += '\n## Indicators of compromise\n\n' + mdTable(
+      ['Type', 'Value', 'Fidelity', 'Context'],
+      (r.iocs || []).map(function (i) { return [i.type, i.value, i.fidelity, i.context]; }));
+
+    if (r.ctf) {
+      md += '\n## CTF\n\n' + mdTable(['Field', 'Value'], [
+        ['Flag', r.ctf.flag == null ? 'not found' : r.ctf.flag],
+        ['Verified', r.ctf.verified ? 'yes' : 'no'],
+        ['Method', r.ctf.method]
+      ]);
+      if (r.ctf.solver) md += '\n```\n' + r.ctf.solver + '\n```\n';
+    }
+
+    if (r.sherlock && r.sherlock.length) {
+      md += '\n## Sherlock answers\n\n' + mdTable(['Question', 'Answer', 'Evidence'],
+        r.sherlock.map(function (q) { return [q.question, q.answer, q.evidence]; }));
+    }
+
+    if (r.recognition && r.recognition.recognized) {
+      md += '\n## Recognition\n\n' + r.recognition.believed_identity + ': ' + r.recognition.basis + '\n';
+    }
+
+    md += mdList('Assumptions', r.assumptions);
+    md += mdList('Declined', r.declined);
+    md += mdList('Open questions', r.open_questions);
+    md += '\n---\nGenerated by GoopRE v' + g.version + '. LLM-generated analysis: verify before acting on it. Detection rules are drafts.\n';
+    return md;
+  }
+
+  function doExport(kind) {
+    if (!state.lastReport) return;
+    state.lastReport.goopre.exported_at = new Date().toISOString();
+
+    if (kind === 'json') {
+      download(exportName('json'), JSON.stringify(state.lastReport, null, 2) + '\n', 'application/json');
+    } else {
+      download(exportName('md'), toMarkdown(state.lastReport), 'text/markdown');
+    }
+    el('exportNote').textContent = 'Saved ' + exportName(kind === 'json' ? 'json' : 'md');
+  }
+
+  el('exportMd').addEventListener('click', function () { doExport('md'); });
+  el('exportJson').addEventListener('click', function () { doExport('json'); });
+
+  function finish(text, color) {
+    setRunning(false);
+    setStatus(text, color);
+    clearInterval(state.timer);
+
+    if (state.stream) {
+      state.stream.close();
+      state.stream = null;
+    }
+  }
+
+
+  function start() {
+    state.inTok = 0;
+    state.outTok = 0;
+    state.serverCost = null;
+    state.startTime = Date.now();
+
+    el('log').textContent = '';
+    el('report').hidden = true;
+    el('reportEmpty').hidden = false;
+
+    state.lastReport = null;
+    el('exportMd').disabled = true;
+    el('exportJson').disabled = true;
+    el('exportNote').textContent = 'Export is available once a report is in.';
+
+    setRunning(true);
+    setStatus('Running', 'var(--link)');
+    updateMeters();
+
+    if (state.demo) {
+      demoRun();
+    } else {
+      liveRun();
+    }
+  }
+
+  async function liveRun() {
+    try {
+      var samplePath = await ensureUploaded(currentSample());
+      if (!state.running) return;
+
+      var res = await fetch(CONFIG.apiBase + '/runs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: el('model').value,
+          sample: samplePath,
+          disassembler: el('disasm').value,
+          analysis_type: currentType().id,
+          profile: currentType().profile
+        })
+      });
+
+      if (!res.ok) {
+        var why = '';
+        try { why = (await res.json()).error || ''; } catch (e) {}
+        throw new Error('Server answered ' + res.status + (why ? ': ' + why : ''));
+      }
+
+      state.runId = (await res.json()).id;
+      state.stream = new EventSource(CONFIG.apiBase + '/runs/' + encodeURIComponent(state.runId) + '/stream');
+
+      state.stream.addEventListener('log', function (e) {
+        var d = JSON.parse(e.data);
+        log(String(d.src || 'harness'), String(d.text || ''), d.input_tokens, d.output_tokens);
+      });
+
+      state.stream.addEventListener('cost', function (e) {
+        state.serverCost = Number(JSON.parse(e.data).total_cost_usd) || 0;
+        updateMeters();
+      });
+
+      state.stream.addEventListener('report', function (e) {
+        showReport(JSON.parse(e.data));
+      });
+
+      state.stream.addEventListener('done', function () {
+        finish('Complete', 'var(--ok)');
+      });
+
+      state.stream.onerror = function () {
+        if (state.running) {
+          log('error', 'Lost connection to the stream');
+          finish('Error', 'var(--bad)');
+        }
+      };
+
+    } catch (err) {
+      log('error', err.message);
+      finish('Error', 'var(--bad)');
+    }
+  }
+
+  function demoRun() {
+    var d = el('disasm').value;
+    var f = el('sample').value;
+    var t = currentType();
+
+    var steps = [
+      currentUpload()
+        ? ['harness', 'Uploading ' + currentUpload().file.name + ' (' + fmtBytes(currentUpload().size) + ') to sample server [demo: not sent]', 0, 0]
+        : ['harness', 'Requesting ' + f + ' from sample server', 0, 0],
+      ['harness', 'Sample staged in isolated sandbox; hashing', 0, 0],
+      ['harness', 'Analysis type ' + t.label + ': loading MalwareAnalysis.MD + ' + t.profile, 0, 0],
+      [d,         'Loading binary and running auto-analysis', 0, 0],
+      [d,         'Exporting function list, imports and strings', 0, 0],
+      ['model',   'Triage prompt sent: headers, imports, strings', 2400, 0],
+      ['model',   'Triage summary received', 0, 650],
+      ['model',   'Decompiled function batch 1 sent', 5200, 0],
+      ['model',   'Function annotations received (batch 1)', 0, 1300],
+      ['model',   'Decompiled function batch 2 sent', 4800, 0],
+      ['model',   'Function annotations received (batch 2)', 0, 1150],
+      ['model',   'Mapping behaviours to MITRE ATT&CK techniques', 1900, 520],
+      ['model',   'Extracting indicators of compromise', 1600, 480],
+      ['model',   'Drafting detection rule candidates', 2100, 900],
+      ['model',   'Writing final report', 3000, 1700],
+      ['harness', 'Run complete', 0, 0]
+    ];
+
+    var i = 0;
+
+    state.timer = setInterval(function () {
+      if (i >= steps.length) {
+        showReport({
+          mode: sampleMode(currentSample()),
+          analysis_type: t.id,
+          sample: f,
+          verdict: 'n/a',
+          confidence: 'low',
+          sections: t.sections.map(function (title) {
+            return { title: title, body: 'Demo mode: the model writes this ' + t.label + ' section here.' };
+          }),
+          findings: [],
+          iocs: []
+        });
+        finish('Complete', 'var(--ok)');
+        return;
+      }
+
+      log.apply(null, steps[i]);
+      i++;
+    }, 750);
+  }
+
+  function stop() {
+    if (!state.demo && state.runId) {
+      fetch(CONFIG.apiBase + '/runs/' + encodeURIComponent(state.runId) + '/cancel', { method: 'POST' })
+        .catch(function () {});
+    }
+
+    log('harness', 'Run stopped by analyst');
+    finish('Stopped');
+  }
+
+  el('runBtn').addEventListener('click', start);
+  el('stopBtn').addEventListener('click', stop);
+
+
+  function showTab(which) {
+    var live = which === 'live';
+
+    el('tabLive').setAttribute('aria-selected', live);
+    el('tabIntel').setAttribute('aria-selected', !live);
+    el('panelLive').hidden = !live;
+    el('panelIntel').hidden = live;
+  }
+
+  el('tabLive').addEventListener('click', function () { showTab('live'); });
+  el('tabIntel').addEventListener('click', function () { showTab('intel'); });
+
+  document.querySelector('[role=tablist]').addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+
+    var goToIntel = el('tabLive').getAttribute('aria-selected') === 'true';
+    showTab(goToIntel ? 'intel' : 'live');
+    el(goToIntel ? 'tabIntel' : 'tabLive').focus();
+  });
+
+
+  if (state.demo) {
+    setServer(true, 'demo mode (no server set)');
+    fillSamples(CONFIG.demoSamples);
+  } else {
+    fetch(CONFIG.apiBase + '/config')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (cfg) {
+        if (!cfg) return;
+        cfg.disassemblers.forEach(function (d) {
+          var o = Array.prototype.find.call(el('disasm').options, function (x) { return x.value === d.id; });
+          if (o && !d.available) {
+            o.disabled = true;
+            o.textContent = d.id + ' (not installed)';
+          }
+        });
+        if (el('disasm').selectedOptions[0] && el('disasm').selectedOptions[0].disabled) {
+          el('disasm').value = 'Ghidra';
+          refresh();
+        }
+      })
+      .catch(function () {});
+
+    fetch(CONFIG.apiBase + '/samples')
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      })
+      .then(function (list) {
+        setServer(true, 'connected');
+        fillSamples(list);
+      })
+      .catch(function () {
+        setServer(false, 'unreachable');
+        fillSamples([]);
+        el('runBtn').disabled = true;
+      });
+  }
+
+})();
+</script>
+</body>
+</html>

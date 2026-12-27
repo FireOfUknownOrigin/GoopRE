@@ -1,0 +1,14 @@
+{
+  "id": "691fd9362d267f28f69b7f89",
+  "name": "really easy",
+  "band": "easy",
+  "diff": 1.0,
+  "qual": 4.6,
+  "writeups": 19,
+  "arch": "x86-64",
+  "lang": "C/C++",
+  "date": "2025-11-21",
+  "zip_sha256": "31688ef57268fb8341500256d7f6394e6e7c45c27a67f9ce1e6fc0ebe95bdaf3",
+  "source": "https://crackmes.one/crackme/691fd9362d267f28f69b7f89",
+  "zip_password": "crackmes.one"
+}

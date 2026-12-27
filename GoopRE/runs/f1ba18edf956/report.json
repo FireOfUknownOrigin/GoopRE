@@ -1,0 +1,90 @@
+{
+  "mode": "ctf",
+  "analysis_type": "ctf-challenge",
+  "sample": "/samples/ctf/hard/6949bba50c16072f40f5a319/crackme.zip",
+  "verdict": "n/a",
+  "confidence": "high",
+  "sections": [
+    {
+      "title": "Overview",
+      "body": "crackme (SHA-256 ec71b2a9829a2847294e37cf84e2c6c65e8030cc013b62be072fc82ad5dc5f13) is a statically linked, non-PIE, unstripped x86-64 Linux ELF with OpenSSL SHA-256 compiled in. It asks for a username and a password and prints 'Access Granted' (grantAccess, 0x401905) only if SHA256(salt || password) matches a hardcoded hash. The salt is the 22-byte string 'thisHashIsNotCrackable'. There is no flag string; the goal is to reach 'Access Granted'. Protections: stack canary and NX. There is no PIE, no obfuscation and no anti-debug. The binary has two intended bugs: a format-string bug, printf(username), and unbounded scanf('%s') reads into small stack buffers."
+    },
+    {
+      "title": "Check routine",
+      "body": "main (0x401b1b) calls AuthenticateUser (0x401a3d). AuthenticateUser reads the username with scanf('%s') into an 8-byte region at rbp-0x14 (12 bytes before the canary). It then calls printf with the username as the format string (0x401aa9), which is the format-string bug. Next it reads the password with scanf('%s') into rbp-0x1c (8 bytes, no bound) and calls checkPassword(pw, &auth), with auth at rbp-0x20. checkPassword (0x4019c7) calls sha256_with_salt (0x40191f): SHA256_Init, SHA256_Update with the 22-byte salt at 0x4a3080 ('thisHashIsNotCrackable'), SHA256_Update with the password (length from strlen), then SHA256_Final. It compares the digest to PASSWORD_HASH at 0x4a3060 (054cf57b109fd33776d957cae6a2975de7ef1581140f18f59c53afbe32346d49) using a 32-byte memcmp, and sets auth=1 on a match. AuthenticateUser checks auth==1 at 0x401ae4. If set, it calls grantAccess, which prints 'Access Granted'. Otherwise it prints 'Authentication Failed'."
+    },
+    {
+      "title": "Solution path",
+      "body": "1) Brute-forcing the hash was not feasible. A quick check of common words plus all [a-z0-9] strings of length 1 to 5 found no match, and there is no wordlist on the VM. 2) The auth int sits below both input buffers, so overflowing the buffers cannot set it. Instead, the exploit hijacks the return address of AuthenticateUser. 3) The format-string stack offsets were confirmed by running the binary: %9$p leaks the canary, %10$p the saved rbp, and %11$p the return address (0x401b2d into main). 4) The exploit sends the username '%9$p' to leak the canary. It then sends the password 'A'*20 + canary + 'B'*8 + p64(0x401905). The password buffer at rbp-0x1c is 0x14 bytes below the canary at rbp-0x8, then come the saved rbp and the return address. The check fails and prints 'Authentication Failed', then AuthenticateUser returns into grantAccess, which prints 'Access Granted'. The process then segfaults, which does not matter. The binary block-buffers stdout on a pipe, so the solver uses a pty. It retries if the canary contains a byte that scanf treats as whitespace. Jumping to 0x40190d (skipping push rbp) did not work. 0x401905 did."
+    },
+    {
+      "title": "Flag",
+      "body": "This challenge has no flag string. Success means getting the binary to print 'Access Granted'. That was verified on goop-vm: the solver run printed 'Authentication Failed\\r\\nAccess Granted\\r\\n' (leaked canary 0x53c75aa4c92b900, return target 0x401905). The input is not a fixed string because the canary changes on every run: username '%9$p', then password b'A'*20 + leaked_canary(8 bytes LE) + b'B'*8 + b'\\x05\\x19\\x40\\x00\\x00\\x00\\x00\\x00'. The password matching the hardcoded salted SHA-256 is still unknown."
+    }
+  ],
+  "findings": [
+    {
+      "claim": "The password check is SHA256('thisHashIsNotCrackable' || password) compared with a hardcoded 32-byte digest",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "sha256_with_salt 0x40191f: SHA256_Update(salt@0x4a3080, 0x16); checkPassword 0x4019c7: memcmp(digest, PASSWORD_HASH@0x4a3060, 0x20)",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Format-string vulnerability: the username is passed directly to printf as the format",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "AuthenticateUser 0x401aa2-0x401aae: lea rax,[rbp-0x14]; mov rdi,rax; call printf. At runtime %9$p leaked the canary and %11$p leaked 0x401b2d",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Stack buffer overflow through an unbounded scanf('%s') into the 8-byte password buffer at rbp-0x1c",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "0x401ab3-0x401ac9: scanf(\"%s\" @0x4a30a8, rbp-0x1c); the canary is at rbp-0x8",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Leaking the canary and overwriting the return address with grantAccess (0x401905) makes the binary print 'Access Granted'",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "Solver output: b'Authentication Failed\\r\\nAccess Granted\\r\\n' (status 139 after grantAccess returns)",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    }
+  ],
+  "iocs": [],
+  "ctf": {
+    "flag": "No static flag. Success condition 'Access Granted' reached with username '%9$p' and password 'A'*20 + leaked canary + 'B'*8 + p64(0x401905)",
+    "verified": true,
+    "method": "Used the format string (%9$p) to leak the stack canary, then overflowed the unbounded scanf('%s') password buffer to overwrite the return address of AuthenticateUser with grantAccess (0x401905). Brute force of the salted SHA-256 password hash failed (all [a-z0-9] up to length 5), so the real password is unknown.",
+    "solver": "import pty,os,struct,sys,select,termios\nbinp=sys.argv[1]\ndef rd(fd,t):\n    b=b''\n    while select.select([fd],[],[],t)[0]:\n        try: c=os.read(fd,1024)\n        except OSError: break\n        if not c: break\n        b+=c\n    return b\nfor attempt in range(20):\n    pid,fd=pty.fork()\n    if pid==0: os.execv(binp,[binp])\n    a=termios.tcgetattr(fd); a[3]&=~termios.ECHO; termios.tcsetattr(fd,termios.TCSANOW,a)\n    rd(fd,0.5); os.write(fd,b'%9$p\\n'); buf=rd(fd,0.5)\n    can=int(buf.split(b'0x')[1][:16],16); cb=struct.pack('<Q',can)\n    if any(x in b' \\t\\n\\v\\f\\r' for x in cb): os.kill(pid,9); os.waitpid(pid,0); continue\n    os.write(fd,b'A'*20+cb+b'B'*8+struct.pack('<Q',0x401905)+b'\\n')\n    print(rd(fd,1.0)); os.waitpid(pid,0); break"
+  },
+  "sherlock": null,
+  "recognition": {
+    "recognized": false,
+    "believed_identity": "crackmes.one-style auth crackme with intended format-string and stack-overflow bugs",
+    "basis": "Structure seen in this binary only"
+  },
+  "phases_completed": [
+    "triage",
+    "static",
+    "synthesis"
+  ],
+  "assumptions": [
+    "The challenge has no flag string, so reaching the 'Access Granted' output (grantAccess) counts as solving it.",
+    "The 'Not Crackable' salt name hints that memory-corruption exploitation is the intended path rather than cracking the hash."
+  ],
+  "declined": [],
+  "open_questions": [
+    "The plaintext password behind PASSWORD_HASH 054cf57b...6d49 (salt 'thisHashIsNotCrackable') was not recovered."
+  ],
+  "budget_exhausted": false
+}

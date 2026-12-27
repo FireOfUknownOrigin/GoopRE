@@ -1,0 +1,351 @@
+{
+  "goopre": {
+    "version": "0.1",
+    "exported_at": "2026-12-14T19:07:58.573Z",
+    "demo": false,
+    "model": "claude-opus-5-5",
+    "sample": "historical/iot/mirai/Linux.Mirai.B.zip",
+    "sha256": "",
+    "disassembler": "Ghidra",
+    "analysis_type": "full-scope",
+    "profile": "profiles/full-scope.md",
+    "started_at": "2026-12-14T18:55:31.970Z",
+    "finished_at": "2026-12-14T19:07:45.719Z",
+    "input_tokens": 3288557,
+    "output_tokens": 39817,
+    "cost_usd": "2.3449"
+  },
+  "report": {
+    "mode": "historical",
+    "analysis_type": "full-scope",
+    "sample": "/samples/historical/iot/mirai/Linux.Mirai.B.zip",
+    "verdict": "malicious",
+    "confidence": "high",
+    "sections": [
+      {
+        "title": "Overview",
+        "body": "The archive (SHA-256 b50681094c040883f3da8fe697bd3a9e35e62d1672f59d9f14e0db494f9d41c2) holds four files: two statically linked, unstripped ARM EABI4 ELF bots built with the aboriginal-linux armv7l toolchain (GCC 4.2.1, uClibc), and two shell droppers. Both ELFs are forks of the Mirai botnet source. 03254e62... is a 'SORA'-branded build: its C2 is 78.142.18.20:1312, and it carries 7 HTTP exploits. f60b29cf... is a larger build: its C2 is the domain iotsecurity.xyz:1791, resolved through the DNS server 46.239.223.80, with 78.142.18.20 as a fallback. It carries about 62 exploits, an expanded competitor-killer and an HTTP flood. Both bots spread by SYN-scanning TCP/23 and brute-forcing Telnet with built-in credential lists, and by sending command-injection exploits to random IPv4 addresses. Every exploit downloads hxxp://79.124.8[.]24/fetch.sh (or fetch.<arch>). The droppers fetch per-architecture binaries (sora.* and fetch.*), save them as 'sysctl' and run them. They also write cron files, add iptables DROP rules and overwrite /etc/resolv.conf."
+      },
+      {
+        "title": "Execution flow",
+        "body": "03254e (SORA). Entry is _start at 0x8194, which calls main at 0xec84. main does the following, in order: blocks SIGINT; ignores SIGCHLD; installs anti_gdb_entry (0xeb34) as the SIGTRAP handler; sets srv_addr to a decoy 46.17.42.41:23 (literal 0x292a112e); runs table_init (0x12aa0); writes resolve_cnc_addr (0xeb4c) straight into resolve_func, so the SIGTRAP trick has no effect; runs rand_init (0xf450). It optionally takes argv[1] (under 32 chars) as a bot ID and zeroes it in argv. It overwrites argv[0] with a random alphabetic string (rand_alpha_str 0xf4b8) and sets the same kind of random name with prctl(PR_SET_NAME). It writes table[3] 'Connected To CNC' to stdout. It then calls exploit_worker (0xdd14), attack_init (0x8620), killer_init (0xe388) and watchdog_maintain (0xeb94), forks so the parent returns 0, and in the child calls setsid and closes fds 0-2. The child calls exploit_worker twice more, then attack_init, killer_init, watchdog_maintain and scanner_init (0xf88c). It then runs the select() C2 loop: a non-blocking TCP connect to srv_addr after calling resolve_func; on connect it sends 00 00 00 01, then an id_len byte, then the id; every 6th 10-second timeout it sends a 2-byte zero heartbeat; it reads a 2-byte big-endian length (max 1024), then the body, and passes the body to attack_parse (0x8328), which hands off to attack_start (0x822c). On a connect error it sleeps a random 1-10 s before reconnecting. resolve_cnc_addr: inet_addr('78.142.18.20'), with the port taken from table[1]. exploit_worker forks and loops forever. Every 300 ms it calls DRAY/EDIMAX/ARUBA/NEXUS/GPONNEW/KYLIN/NETLOL_IPGen, and it sleeps 12 s every 10 rounds. Each *_IPGen picks a random IPv4 address with srandom(time) and calls exploit_socket_* (for example aruba at 0xd7e4). That function forks, calls socket_connect_tcp, writes a fixed HTTP request, waits 200 ms and exits. f60b29 follows the same structure with these differences. main is at 0x1e990. The decoy srv_addr port is 80. ensure_single_instance (0x1e6bc) binds TCP 21769 (127.0.0.1 or the local address); if the port is taken, it connects to it, calls killer_kill_by_port(21769) and retries. The table string written to stdout is table[2] 'iot/security/lmao'. The start-up order is exploit_worker, scanner_init, attack_init, killer_init, watchdog_maintain, then fork. resolve_cnc_addr (0x1e81c) calls resolv_lookup('iotsecurity.xyz') (0x1f3c4), which sends its own DNS query to 46.239.223.80:53, picks a random A record, and takes the port from table[4]. If the lookup fails it falls back to inet_addr('78.142.18.20'). exploit_worker (0x1b100) cycles through about 62 exploit modules."
+      },
+      {
+        "title": "Capabilities",
+        "body": "1) Telnet scanning and brute force (observed). scanner_init uses a raw socket (socket(2,3,6)) to send SYN packets to TCP 23 (0x1700) at random IPs, skipping a large hard-coded list of excluded ranges. It logs in with weighted credential lists (add_auth_entry, XOR 0x54), checks shell prompts, runs 'enable', 'system', 'shell', 'sh' and '/bin/busybox SORA', and looks for the reply 'SORA: applet not found'. It then reports the victim IP, port, user and password to 78.142.18.20 on TCP 3912 (03254e) or TCP 21769 (f60b29). ATT&CK T1046, T1110.001. 2) Exploitation of public-facing applications (observed). 03254e has 7 modules: netlol /upgrade_check.cgi:80, Apache Kylin /kylin/api/cubes:7070, GPON/boa /boaform/admin/formPing:80, Nexus Repository /service/extdirect EL injection:8081, Aruba ClearPass /tips/tipsSimulationUpload:443, F5 BIG-IP TMUI /tmui/login.jsp/..;/tmshCmd.jsp:443 (in the function named 'edimax'), and /config/hidden/saveHidden git_path:8081 (in 'dray'). f60b29 has about 62 modules, including: Huawei HG532 /ctrlt/DeviceUpgrade_1:37215; Realtek UPnP /picsdesc.xml:52869; D-Link /soap.cgi:49152; HNAP1; TR-064 /UD/act?1:7574; GPON /GponForm/diag_Form on 80 and 8080; Netgear setup.cgi and R6400/R7000 /cgi-bin/;; Linksys tmUnblock.cgi:8080; JAWS /shell; ZTE, ZyXEL NAS, Xfinity, DrayTek mainfunction.cgi, Vacron board.cgi, CrossWeb:81, ThinkPHP-style /index.php?s=captcha, ADB on 5555, LG qsr_server:9080, Plone, SAR2HTML, Optergy, Schneider, Netsys:9090, MRS:8081, Kylin:7070, Grandstream:8089, Genius:9000 and others. All of them download hxxp://79.124.8[.]24/fetch.sh, fetch.mips or fetch.arm7. ATT&CK T1190, T1105, T1059.004. 3) DDoS (observed; attack_init vector tables). 03254e: 0 udpgeneric, 1 udpvse ('TSource Engine Query'), 2 udpdns, 3 tcpsyn, 4 tcpack, 5 tcpstomp, 6 greip, 7 greeth, 8 udpplain, 9 std, 10 tcpxmas. f60b29: 0 tcpsyn, 1 tcpack, 2 tcpusyn, 3 tcpall, 4 tcpfrag, 5 asyn, 6 udpgame, 7 udpplain, 8 attack_app_http (HTTP flood with cookie, refresh and location handling and checks for the 'dosarrest' and 'cloudflare-nginx' server headers), 9 greip, 10 std, 11 ovh. ATT&CK T1498.001, T1499.002. 4) Competitor killing and port hijacking (observed in killer_init). 03254e calls kill_by_port on 48101, 1991, 1338, 80, 443, 4321, 6667, 6697, 22, 23, 53413, 52869 and 37215, then binds 22, 23, 53413, 80, 52869 and 37215. f60b29 binds 23, 22, 80, 81, 8443, 9009, 5555, 8080, 8081, 60001, 9080, 8983 and 9000. It also walks /proc/<pid>/exe: it kills the process and unlinks the binary if the path contains '.anime', and kills any process whose binary contains a signature from the decoded list (Mozi, tsunami, fbot, Owari, ECHOBOT, dvrHelper, 1337SoraLOADER, /etc/rc.d/rc.local, PRIVMSG, KILLATTK, /dev/netslink/, and so on). ATT&CK T1489 (verify), T1562 (verify). 5) Hardware watchdog keep-alive (observed): opens /dev/watchdog, /dev/misc/watchdog or (f60b29 only) /dev/FTWDT101_watchdog, calls ioctl 0x80045704 (WDIOC_SETOPTIONS) with value 1, then ioctl 0x80045705 (WDIOC_KEEPALIVE) every 10 s, so a hung device is not rebooted. 6) Masquerading (observed): random argv[0] plus prctl(15) in the binaries; the droppers save the payload as 'sysctl'. ATT&CK T1036.005. 7) C2 over a custom binary TCP protocol (observed). ATT&CK T1095."
+      },
+      {
+        "title": "Persistence and propagation",
+        "body": "Propagation (observed): Telnet brute force with results reported to a loader on 78.142.18.20, plus about 7 (03254e) or about 62 (f60b29) fire-and-forget HTTP/SOAP/ADB exploits against random IPv4 addresses. Each exploit pulls the downloader script fetch.sh from 79.124.8.24. The binaries contain no persistence code; in Mirai style they live only in memory, and the watchdog keep-alive stops the device rebooting. f60b29 also binds TCP 21769 so only one copy runs. The droppers add persistence and hardening. acb930... and fcf603... cd into /tmp, /var/run, /mnt, /root, /etc/init.d or /, wget or curl hxxp://79.124.8[.]24/bins/sora.{x86,mips,mpsl,arm4,arm5,arm6,arm7,ppc,m68k,sh4} (or hxxp://dotheneedfull[.]xyz/fetch.<arch>), copy the file to 'sysctl', chmod +x and run it. After 'sudo su' they write /etc/cron.d/start (and, in acb930, /etc/cron.daily/dkpp) with '00 00 * * * root PATH=$PATH:/var/run/sysctl'. As written this only sets PATH and runs nothing, so it is assessed as broken or ineffective persistence (T1053.003). acb930 also flushes iptables and drops inbound TCP 22, 23, 80, 443, 8080, 9000, 8089, 7070, 8081, 9090 and 161, which locks out other attackers and administrators (T1562.004). fcf603 overwrites /etc/resolv.conf with 'nameserver'-less content '46.239.223.80', which is the same resolver f60b29 hard-codes in resolv_lookup."
+      },
+      {
+        "title": "Crypto and configuration",
+        "body": "String table: standard Mirai table_unlock_val (03254e 0x12a00, f60b29 0x22c2c). Each byte is XORed in turn with the four bytes of table_key, which reduces to a single-byte XOR. 03254e: table_key at 0x2c0cc is 0xdedefbaf, giving XOR byte 0x54. f60b29: table_key at 0x43154 is 0xdeadbeef, giving 0x22. Scanner credentials are a separate scheme: XOR 0x54 inside add_auth_entry in both binaries. Extractor: scripts/tabdec.py parses table_init from the Ghidra decompilation, reads each memcpy source and length from the ELF, and XORs it. Decoded 03254e table: [1] port 0x0520 = 1312 (C2); [2] port 0x0f48 = 3912 (scan report); [3] 'Connected To CNC'; [4-7] shell/enable/system/sh; [8] '/bin/busybox SORA'; [9] 'SORA: applet not found'; [10] 'ncorrect'; [11] '/bin/busybox ps'; [12] '/bin/busybox kill -9 '; [13-16] /proc/, /exe, /fd, /maps; [17] /proc/net/tcp; [18] /proc/net/route; [19] 'assword'; [20] 'TSource Engine Query'; [21] /etc/resolv.conf; [22] 'nameserver '; [23-24] watchdog devices; [25] undecoded 'pbbf~cu\\x11' (prompt match); [26] 'ogin'; [27] 'enter'; [28] '1gba4cdom53nhp12ei0kfj'; [29] /status; [30] '.anime'. C2 IP '78.142.18.20' is plaintext at 0x22340. Decoded f60b29 table: [2] 'iot/security/lmao'; [3] 'iotsecurity.xyz' (the C2 domain is also plaintext at 0x3817c); [4] port 0x06ff = 1791 (C2); [44] port 0x5509 = 21769 (scan report and single-instance lock); [6-11] /proc/, /exe, ' (deleted)', /fd, .anime, /status; [12-19, 22-42, 106-152] killer signatures (dvrHelper, NiGGeR69xd, 1337SoraLOADER, NiGGeRd0nks1337, X19I239124UIU, IuYgujeIqn, 14Fa, ccAD, /proc/net/route, /proc/cpuinfo, BOGOMIPS, /etc/rc.d/rc.local, g1abc4dmo35hnp2lie0kjf, /dev/netslink/, PRIVMSG, GETLOCALIP, KILLATTK, Eats8, 93OfjHZ2z, GhostWuzHere666, WsGA4@F6F, z3hir, tuna, kowai, H34RT, Mozi, UnHAnaAW, cum.mips, Ouija_x.86, orphic.mips, Packets, zehir, netgear, axisbins, jaws, tsunami, Ares, fbot, HoHo, r4z0r, Owari, DEMONS, Hilix, wolf, sora, Cloud, fx19, henkieT, FederalVPN, shibui, servicecheck, helios, lolicore, loligang, ECHOBOT, nemesis, blxntz, pandora, TyDolla); [27-29] watchdog devices; [45-56] Telnet and busybox strings, TSource Engine Query, resolv.conf; [57-86] HTTP flood headers and 15 browser user agents; [89-92] assword, ogin, enter, 'dkaowjfirhiad1j3edjkai'. Hard-coded DNS resolver 46.239.223.80 (literal at 0x1f8c4). Credentials (scripts/creds.py): 03254e has 46 entries, for example default:OxhlwSG8, default:tlJwpbo6, default:S2fGqNFs, root:xc3551, root:vizxv, root:klv123, root:zyad1234, root:7ujMko0vizxv, root:hi3518, root:annie2012, guest:12345z, admin:admin1234, support:support, mg3500:merlin, ubnt:ubnt, tadmin:hqMV8Wps, ladmin:chicago77, technician:chicago77, admin:gvt12345, suma123:panger123. f60b29 has 37 entries, for example root:xmhdipc, root:xc3511, root:jvbzd, root:Zte521, root:ivdev, root:GM8182, root:uClinux, root:5up, root:jvc, root:calvin, root:fidel123, root:annie2013-2016, admin:epicrouter, admin:ZmqVfoSIP, admin:motorola, plus admintelecom:admintelecom and telecomadmin:admintelecom (these two only decode with an effective XOR of 0xbe, which suggests a builder bug). C2 handshake: 00 00 00 01, then an id_len byte and the id string; heartbeat is 2 zero bytes; command frame is a 2-byte big-endian length (<=1024) followed by an attack_parse body."
+      },
+      {
+        "title": "Anti-analysis",
+        "body": "1) Strings are kept in an XOR-encoded table and decoded only while in use (table_unlock_val, then table_lock_val). 2) The Mirai anti-GDB trick is present: signal(SIGTRAP, anti_gdb_entry) at 0xeb34 / 0x1e6a4 would set resolve_func. In both builds main writes resolve_cnc_addr into resolve_func directly, so the trick does nothing. 3) A decoy C2 is placed in srv_addr before resolution: 46.17.42.41:23 in 03254e; port 80 in f60b29 (decoy IP not resolved). 4) Process names are randomized through argv[0] and prctl(PR_SET_NAME); fds 0-2 are closed and setsid() is called. 5) The scanner skips many hard-coded IP ranges, inferred to be meant to avoid hosting providers and honeypots. 6) There is no anti-VM check, no sleep-based evasion and no self-deletion in the binaries. 7) No prompt-injection or AI-directed text was found in any of the four files (searched with strings and grep)."
+      },
+      {
+        "title": "Indicators of compromise",
+        "body": "File SHA-256 (high): 03254e6240c35f7d787ca5175ffc36818185e62bdfc4d88d5b342451a747156d (ARM SORA bot, MD5 390f1382237b5a01dd46bf1404c223e7); f60b29cfb7eab3aeb391f46e94d4d8efadde5498583a2f5c71bd8212d8ae92da (ARM bot, MD5 9a6e4b8a6ba5b4f5a408919d2c169d92); acb930a41abdc4b055e2e3806aad85068be8d85e0e0610be35e784bfd7cf5b0e (dropper script); fcf603f5d5e788c21acd4a1c7b36d6bc8f980b42cf1ef3f88e89735512637c24 (dropper script). Network (medium): C2/report IP 78.142.18[.]20, TCP 1312, 3912, 1791 and 21769; C2 domain iotsecurity[.]xyz; payload host 79.124.8[.]24 (hxxp://79.124.8[.]24/fetch.sh, /fetch.mips, /fetch.arm7, /bins/sora.<arch>); dotheneedfull[.]xyz (hxxp://dotheneedfull[.]xyz/fetch.<arch>); rogue DNS 46.239.223[.]80; decoy 46.17.42[.]41:23 (low). Host (medium): a file named 'sysctl' in /tmp, /var/run, /mnt or /root; /etc/cron.d/start and /etc/cron.daily/dkpp containing 'PATH=$PATH:/var/run/sysctl'; /etc/resolv.conf containing 46.239.223.80; a listener on TCP 21769 (f60b29); unexpected listeners on 22, 23, 53413, 52869 or 37215 owned by a randomly named process; /dev/watchdog held open. Strings (high): '/bin/busybox SORA', 'SORA: applet not found', 'iot/security/lmao', '1337SoraLOADER'."
+      },
+      {
+        "title": "Detection candidates",
+        "body": "DRAFT YARA, all three tested on goop-vm: they match the intended samples only, with no hits in /usr/bin or the venv lib directory. rule MAL_Mirai_ARM_TableUnlock_XOR4_20261214 { meta: status=\"DRAFT\" fp_risk=\"medium - generic to ARM Mirai forks\" strings: $xor4 = { 00 20 90 E5 02 30 DC E7 03 30 2E E0 02 30 CC E7 00 10 90 E5 01 30 DC E7 03 30 26 E0 01 30 CC E7 00 20 90 E5 02 30 DC E7 03 30 25 E0 02 30 CC E7 } $shr = { 21 24 A0 E1 ?? ?? ?? ?? 21 38 A0 E1 ?? ?? ?? ?? FF 60 02 E2 FF 50 03 E2 21 4C A0 E1 FF E0 01 E2 } condition: uint32(0)==0x464C457F and uint16(0x12)==0x28 and filesize<2MB and all of them }. rule MAL_Mirai_Sora_Fetch_Exploits_20261214 { meta: status=\"DRAFT\" fp_risk=\"low\" strings: $u1=\"79.124.8.24/fetch\" $u2=\"79.124.8.24%2Ffetch\" $c1=\"78.142.18.20\" $d1=\"iotsecurity.xyz\" $e1=\"/boaform/admin/formPing\" $e2=\"/kylin/api/cubes/kylin_streaming_cube/\" $e3=\"/tmui/login.jsp/..;/tmui/locallb/workspace/tmshCmd.jsp\" $e4=\"/upgrade_check.cgi\" $e5=\"/ctrlt/DeviceUpgrade_1\" $e6=\"/GponForm/diag_Form?images/\" condition: uint32(0)==0x464C457F and filesize<3MB and (1 of ($u*) or $c1 or $d1) and 2 of ($e*) }. rule MAL_Mirai_Sora_Dropper_Script_20261214 { meta: status=\"DRAFT\" fp_risk=\"low\" strings: $a=/wget http:\\/\\/[^\\/ ]+\\/(bins\\/sora|fetch)\\.(x86|mips|mpsl|arm[4-7]|ppc|m68k|sh4)/ $b=\">sysctl;chmod +x *;./sysctl\" $c=\"/etc/cron.d/start\" condition: filesize<20KB and $a and ($b or $c) }. DRAFT Suricata: alert tcp $HOME_NET any -> 78.142.18.20 [1312,3912,1791,21769] (msg:\"Mirai SORA fork C2/report\"; flow:to_server,established; sid:9000001; rev:1;) - fp_risk low. alert http $HOME_NET any -> $EXTERNAL_NET any (msg:\"IoT exploit payload pulling fetch.sh\"; http.uri; content:\"fetch.sh\"; flow:to_server; sid:9000002; rev:1;) - fp_risk medium. alert dns any any -> any any (msg:\"iotsecurity.xyz lookup\"; dns.query; content:\"iotsecurity.xyz\"; nocase; sid:9000003; rev:1;) - fp_risk low. DRAFT Sigma (linux process_creation): selection CommandLine|contains all of ['wget http://', '>sysctl', 'chmod +x *', './sysctl'] - fp_risk low. Second Sigma (linux file_event): TargetFilename in ['/etc/cron.d/start', '/etc/cron.daily/dkpp'] - fp_risk low."
+      },
+      {
+        "title": "Open questions",
+        "body": "1) 03254e table[25] decodes with key 0x54 to 'pbbf~cu\\x11', which is not meaningful. It is used as a shell-prompt or success match in scanner_init state 4 (near 0x12290); the intended plaintext is unknown. 2) The decoy srv_addr IP in f60b29 (DAT_0001f090) was not resolved. 3) The function names for the exploit modules (edimax, dray, aruba and others) do not match the payloads they hold: edimax holds an F5 TMUI request, dray holds a saveHidden/git_path request. CVE mapping was not done, so as not to invent IDs. 4) The contents of fetch.sh and the other-architecture payloads were not available. 5) Full per-flag parsing of every attack option was not done."
+      }
+    ],
+    "findings": [
+      {
+        "claim": "Both ELF bots are Mirai-source forks: table_init/table_unlock_val, attack_*, scanner_init, killer_init and resolve_cnc_addr all match the Mirai layout",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "Unstripped symbols: 03254e main 0xec84, table_unlock_val 0x12a00, scanner_init 0xf88c, killer_init 0xe388; f60b29 main 0x1e990, table_unlock_val 0x22c2c",
+        "attack_id": "",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "03254e string table is XOR-encoded with table_key 0xdedefbaf (effective byte 0x54); f60b29 uses 0xdeadbeef (effective byte 0x22)",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "table_key symbol 0x2c0cc = af fb de de; 0x43154 = ef be ad de; 4-pass XOR loop in table_unlock_val; decoded with scripts/tabdec.py",
+        "attack_id": "T1027",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "03254e C2 is 78.142.18.20 on TCP 1312",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "resolve_cnc_addr 0xeb4c: inet_addr(ptr 0x22340 '78.142.18.20'); port from table[1] = 0x0520",
+        "attack_id": "T1095",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "f60b29 C2 is iotsecurity.xyz on TCP 1791, resolved through hard-coded DNS server 46.239.223.80, with fallback IP 78.142.18.20",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "resolve_cnc_addr 0x1e81c: resolv_lookup(0x3817c 'iotsecurity.xyz'), fallback inet_addr(0x3818c); table[4] = 0x06ff; resolv_lookup DNS literal 0x1f8c4 = 2e efdf50",
+        "attack_id": "T1071.004",
+        "verify": true,
+        "from_binary": true
+      },
+      {
+        "claim": "C2 protocol: handshake 00000001 + id_len + id; 2-byte zero heartbeat; length-prefixed (<=1024) attack commands passed to attack_parse",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "03254e main 0xec84 send(DAT_f3f0 -> 0x22354 '00 00 00 01'), recv length check < 0x401, attack_parse 0x8328",
+        "attack_id": "T1095",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "Telnet scanner: raw-socket SYN scan of TCP/23 at random IPs with a range blocklist; brute force with built-in credential lists; cracked credentials sent to 78.142.18.20 on TCP 3912 (03254e) or 21769 (f60b29)",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "scanner_init: socket(2,3,6), dport 0x1700, add_auth_entry XOR 0x54 (46 and 37 entries decoded with creds.py), report via inet_addr(0x22340 / 0x3818c) and table[2] / table[44]",
+        "attack_id": "T1110.001",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "Exploit worker sends command-injection exploits to random IPs that download hxxp://79.124.8[.]24/fetch.sh: 7 modules in 03254e, about 62 in f60b29 (Huawei 37215, Realtek 52869, GPON, Netgear, Linksys, JAWS, HNAP, TR-064, ADB 5555, Kylin, Nexus, F5 TMUI, etc.)",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "exploit_worker 0xdd14 / 0x1b100; exploit_socket_* e.g. aruba 0xd7e4 port 443, huawei 0x140ec port 0x915f; payloads extracted with scripts/expl.py",
+        "attack_id": "T1190",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "DDoS: 11 attack vectors in 03254e (UDP generic/VSE/DNS/plain, TCP SYN/ACK/STOMP/XMAS, GRE IP/ETH, STD) and 12 in f60b29 (adds HTTP flood, OVH, tcpall/frag/usyn/asyn, udpgame)",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "attack_init 0x8620 / 0xa590 vector-ID to function-pointer pairs",
+        "attack_id": "T1498.001",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "f60b29 includes an HTTP application-layer flood that handles cookies and redirects and checks for DOSarrest and Cloudflare server headers",
+        "tier": "observed",
+        "confidence": "moderate",
+        "evidence": "attack_app_http 0x81d0; table strings 'server: dosarrest', 'server: cloudflare-nginx', setCookie(, location:, 15 user agents",
+        "attack_id": "T1499.002",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "Killer kills processes on and binds competitor or exploit ports to keep the device: 03254e binds 22, 23, 80, 53413, 52869 and 37215; f60b29 binds 23, 22, 80, 81, 8443, 9009, 5555, 8080, 8081, 60001, 9080, 8983 and 9000",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "killer_init 0xe388: killer_kill_by_port(0x1700, 0xa5d0, 0x85ce, 0x5f91, ...) followed by bind(); f60b29 killer_init 0x1babc bind sequence",
+        "attack_id": "T1489",
+        "verify": true,
+        "from_binary": true
+      },
+      {
+        "claim": "f60b29 killer scans /proc/<pid>/exe for about 80 competitor-bot signatures (Mozi, tsunami, Owari, ECHOBOT, dvrHelper, etc.) and kills matches; it also kills the process and unlinks the binary when the exe path contains '.anime'",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "f60b29 killer_init: readlink, util_stristr(table[10] '.anime'), unlink, kill(pid,9); memsearch over table entries 0xc-0x2a and 0x6a-0x98",
+        "attack_id": "T1562",
+        "verify": true,
+        "from_binary": true
+      },
+      {
+        "claim": "Disables watchdog reboot and sends keep-alives every 10 s",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "watchdog_maintain 0xeb94: open /dev/watchdog or /dev/misc/watchdog, ioctl 0x80045704 (val 1), then loop ioctl 0x80045705 and sleep(10)",
+        "attack_id": "",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "Process masquerading: random argv[0] and prctl(PR_SET_NAME); droppers rename the payload to 'sysctl'",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "main: rand_alpha_str, util_strcpy(argv[0]), prctl(0xf,...); scripts: 'cat sora.x86 >sysctl;./sysctl'",
+        "attack_id": "T1036.005",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "f60b29 runs as a single instance by binding TCP 21769; if the port is taken it kills the owner",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "ensure_single_instance 0x1e6bc: bind port 'U\\t' = 0x5509, killer_kill_by_port(0x955)",
+        "attack_id": "",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "Dropper scripts download multi-architecture bots from 79.124.8.24/bins/sora.* and dotheneedfull.xyz/fetch.*, run them as 'sysctl', write cron files (malformed, likely ineffective), flush iptables and block inbound admin ports, and set /etc/resolv.conf to 46.239.223.80",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "acb930... and fcf603... contents",
+        "attack_id": "T1105",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "Cron persistence attempt in /etc/cron.d/start and /etc/cron.daily/dkpp",
+        "tier": "observed",
+        "confidence": "moderate",
+        "evidence": "echo \"00 00 * * * root PATH=$PATH:/var/run/sysctl\" > /etc/cron.d/start; the line runs no command, so it is assessed as ineffective",
+        "attack_id": "T1053.003",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "iptables flush and DROP rules on 22, 23, 80, 443, 8080, 9000, 8089, 7070, 8081, 9090 and 161",
+        "tier": "observed",
+        "confidence": "high",
+        "evidence": "acb930... iptables -F; iptables -A INPUT -p tcp --dport N -j DROP",
+        "attack_id": "T1562.004",
+        "verify": false,
+        "from_binary": true
+      },
+      {
+        "claim": "The anti-GDB SIGTRAP trick is present but has no effect, because main sets resolve_func directly; a decoy C2 46.17.42.41:23 is placed in srv_addr first",
+        "tier": "observed",
+        "confidence": "moderate",
+        "evidence": "03254e main: signal(5, 0xeb34); *resolve_func(0x2c0c8) = 0xeb4c; srv_addr ip literal 0x292a112e",
+        "attack_id": "",
+        "verify": false,
+        "from_binary": true
+      }
+    ],
+    "iocs": [
+      {
+        "type": "sha256",
+        "value": "03254e6240c35f7d787ca5175ffc36818185e62bdfc4d88d5b342451a747156d",
+        "context": "ARM Mirai/SORA bot",
+        "fidelity": "high"
+      },
+      {
+        "type": "sha256",
+        "value": "f60b29cfb7eab3aeb391f46e94d4d8efadde5498583a2f5c71bd8212d8ae92da",
+        "context": "ARM Mirai fork with about 62 exploits",
+        "fidelity": "high"
+      },
+      {
+        "type": "sha256",
+        "value": "acb930a41abdc4b055e2e3806aad85068be8d85e0e0610be35e784bfd7cf5b0e",
+        "context": "SORA dropper script",
+        "fidelity": "high"
+      },
+      {
+        "type": "sha256",
+        "value": "fcf603f5d5e788c21acd4a1c7b36d6bc8f980b42cf1ef3f88e89735512637c24",
+        "context": "fetch dropper script",
+        "fidelity": "high"
+      },
+      {
+        "type": "ip",
+        "value": "78.142.18[.]20",
+        "context": "C2 (03254e, TCP 1312), fallback C2 (f60b29), scan report server (TCP 3912 / 21769)",
+        "fidelity": "medium"
+      },
+      {
+        "type": "domain",
+        "value": "iotsecurity[.]xyz",
+        "context": "f60b29 C2 domain, TCP 1791",
+        "fidelity": "medium"
+      },
+      {
+        "type": "ip",
+        "value": "79.124.8[.]24",
+        "context": "Payload host for exploits and dropper",
+        "fidelity": "medium"
+      },
+      {
+        "type": "url",
+        "value": "hxxp://79.124.8[.]24/fetch.sh",
+        "context": "Downloader fetched by every exploit",
+        "fidelity": "high"
+      },
+      {
+        "type": "url",
+        "value": "hxxp://79.124.8[.]24/bins/sora.arm7",
+        "context": "Dropper payload (also .x86 .mips .mpsl .arm4 .arm5 .arm6 .ppc .m68k .sh4)",
+        "fidelity": "high"
+      },
+      {
+        "type": "domain",
+        "value": "dotheneedfull[.]xyz",
+        "context": "Dropper payload host, /fetch.<arch>",
+        "fidelity": "medium"
+      },
+      {
+        "type": "ip",
+        "value": "46.239.223[.]80",
+        "context": "Rogue DNS resolver hard-coded in f60b29 and written to /etc/resolv.conf",
+        "fidelity": "medium"
+      },
+      {
+        "type": "ip",
+        "value": "46.17.42[.]41",
+        "context": "Decoy C2 initial srv_addr in 03254e (port 23)",
+        "fidelity": "low"
+      },
+      {
+        "type": "path",
+        "value": "/etc/cron.d/start",
+        "context": "Dropper cron file",
+        "fidelity": "medium"
+      },
+      {
+        "type": "path",
+        "value": "/etc/cron.daily/dkpp",
+        "context": "Dropper cron file",
+        "fidelity": "medium"
+      },
+      {
+        "type": "path",
+        "value": "/tmp/sysctl",
+        "context": "Renamed bot binary (also /var/run, /mnt, /root)",
+        "fidelity": "medium"
+      },
+      {
+        "type": "mutex",
+        "value": "TCP listen port 21769",
+        "context": "f60b29 single-instance lock",
+        "fidelity": "medium"
+      }
+    ],
+    "ctf": null,
+    "sherlock": null,
+    "recognition": {
+      "recognized": true,
+      "believed_identity": "Mirai botnet forks; 03254e is a 'SORA'-branded variant",
+      "basis": "Found in this run: Mirai function names and table layout, 0xdeadbeef table key (f60b29), '/bin/busybox SORA' and 'SORA: applet not found' strings, '1337SoraLOADER', and dropper filenames sora.<arch>. The family labels Mirai and SORA come from these in-binary names, not from published reports."
+    },
+    "phases_completed": [
+      "triage",
+      "static",
+      "synthesis"
+    ],
+    "assumptions": [
+      "The archive held 4 files (2 ARM ELFs, 2 shell scripts); all were analysed as one sample set.",
+      "Ghidra headless (Java script Dump.java) was used for decompilation. Capstone was used only to print instruction bytes for the YARA rule, because objdump on the VM lacked ARM support.",
+      "Port values were interpreted as network byte order taken from in-memory shorts (for example 0x1700 is port 23).",
+      "Exploit module names come from the binary's own symbols. Vendor and product names were inferred from request paths; no CVE IDs were assigned."
+    ],
+    "declined": [],
+    "open_questions": [
+      "Plaintext of 03254e table[25] ('pbbf~cu\\x11' after XOR 0x54) is unknown",
+      "f60b29 decoy srv_addr IP (DAT_0001f090) not resolved",
+      "Contents of fetch.sh and the non-ARM payloads are not in the archive",
+      "CVE mapping of the about 62 exploit modules not performed"
+    ],
+    "budget_exhausted": false
+  }
+}

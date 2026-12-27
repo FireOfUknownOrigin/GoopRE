@@ -1,0 +1,14 @@
+{
+  "id": "629e1e5833c5d4251e72375f",
+  "name": "find a real key",
+  "band": "medium",
+  "diff": 2.0,
+  "qual": 4.6,
+  "writeups": 8,
+  "arch": "x86-64",
+  "lang": "C/C++",
+  "date": "2022-06-06",
+  "zip_sha256": "fffb4a806293a588945e78ebeb38ff5d59d96c9d95644047c3a37dd7e3449d52",
+  "source": "https://crackmes.one/crackme/629e1e5833c5d4251e72375f",
+  "zip_password": "crackmes.one"
+}

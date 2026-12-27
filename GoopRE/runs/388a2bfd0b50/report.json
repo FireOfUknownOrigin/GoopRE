@@ -1,0 +1,90 @@
+{
+  "mode": "ctf",
+  "analysis_type": "ctf-challenge",
+  "sample": "/samples/ctf/hard/67f9bdc38f555589f3530a85/crackme.zip",
+  "verdict": "n/a",
+  "confidence": "high",
+  "sections": [
+    {
+      "title": "Overview",
+      "body": "The zip holds WeeperVM--Level_1 (SHA-256 8ecacb009c64989b3d269193617a742ee039ffad7e2690ed148f11312751ef03), a stripped, dynamically linked x86-64 ELF. It is a custom VM crackme. The bytecode is stored as dwords in the custom section .weep (0x11f60, size 0xcd4). VM memory is the 0x100-byte .lotus section (0x12f20), with the PC at 0x13040, flags at 0x13060 and 32-bit registers at 0x13080. Protections: library strings are XOR-obfuscated and decoded at run time by FUN_00010e27. There is a file self-checksum: FUN_00010fe7 hashes the file with h=h*17+b (seed 0x102a) and compares it to the last 8 bytes. A watchdog thread (0x10cba) re-hashes a mapped region and compares it to a startup value. A second thread (0x1120d, via FUN_00011133) parses a status file for a 10-character key, consistent with a TracerPid anti-debug check. On detection both threads dereference an invalid pointer, and timestamp liveness checks (FUN_000110ff, 3 s) abort the VM. No malicious behavior was seen."
+    },
+    {
+      "title": "Check routine",
+      "body": "Entry point main is at 0x11a9b. It starts both watchdog threads, checks file integrity, then loops: each .weep dword goes to FUN_00011a28. FUN_00011a28 decodes the instruction as x ^= ((x>>16)&0xff)*0x01010101, then splits it into op=x>>28, dst-is-mem=bit27, dst=bits8-15, src-mode=bits25-26 (reg/mem/imm) and imm=low byte. The handler is FUN_000119c0: 0 mov, 1 load-byte/store-indirect, 2 add, 3 sub, 4 mul, 5 mod, 6 output char n times, 7 read input (syscall read), 9 cmp (flags 1=eq, 2=gt, 4=lt, 0x40 always set, 0x20 if input was too long), 10 conditional jump, 11 and, 12 or, 13 xor, 14 shl, 15 shr. Bytecode 0-357 prints an ASCII banner and prompts. At VM pc 358-359 it reads 32 chars into mem[64..95]. Pcs 361-397 check each char is alphanumeric or one of mem[62], mem[63], mem[254] ('(', ')', '_'). Pcs 400-412 derive a 16-byte key at mem[192] = mem[160+i]^mem[176+i]. Pcs 413-677 encrypt two 16-byte blocks with a 16-round Feistel network. Each round takes the right half's nibbles through a 16-byte S-box at mem[128], picking the nibble arrangement from key bits, XORs a round key byte, applies a bit permutation (masks at mem[144..151]), and XORs the result one bit at a time into the left half (masks mem[144..159] are single bits and their complements). The halves then swap, with a final unswap and a key rotation by 9 between blocks. Pcs 682-778 compare mem[64..95] with constants dc6f56c2d34e507769b24de98ff52d122a9581e535db8a1014ffa704d0c1e574 and fail if any byte differs or the 0x20 overlong flag is set. Success prints 'Welcome home :)', failure 'Have you forgotten it :('."
+    },
+    {
+      "title": "Solution path",
+      "body": "1) Extracted the zip with 7z and ran triage (file, strings, rabin2) to find the .weep and .lotus sections. 2) Decompiled with Ghidra headless (Java script) to get the dispatcher FUN_00011a28 and handler FUN_000119c0, then disassembled main (0x11a9b) and the thread routines with r2. 3) Wrote a Python VM disassembler and a concrete emulator. Running the emulator on a test input reproduced the banner and the failure message. 4) The round update has the form L ^= G(R) with single-bit masks, so the network is an invertible Feistel cipher. I chose inversion over z3 because it is exact and cheap. I snapshotted VM memory at the start of every round (pc 416) during a forward run. G(R) for each round was computed by running pc 416-599 with L zeroed. Starting from the comparison constants, I undid the final unswap and then walked the rounds backward with L_prev = R ^ G(L), R_prev = L. 5) The decrypted input was ()v3Ng34nce_I5_4n_1D10T5_g4m3_(). The emulator accepted it, and so did the real binary run on goop-vm."
+    },
+    {
+      "title": "Flag",
+      "body": "()v3Ng34nce_I5_4n_1D10T5_g4m3_(). Verified by piping it to the real binary in /tmp/r on goop-vm. It printed 'Welcome home :)' and exited 0. A one-character change gave 'Have you forgotten it :('."
+    }
+  ],
+  "findings": [
+    {
+      "claim": "Challenge logic runs in a custom bytecode VM: program in .weep, memory in .lotus, per-instruction byte-XOR encoding",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "main 0x11a9b loops over dword [rax*4 + .weep] calling FUN_00011a28; decode x ^= ((x>>16)&0xff)*0x01010101; handler switch in FUN_000119c0",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Input is 32 chars, checked against an alphanumeric charset plus '(', ')' and '_', then encrypted with a 16-round Feistel cipher (S-box at mem[128], bit permutation, rotating key at mem[192]) and compared with 32 constant bytes",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "VM pc 358-359 'in [64] r4' with r4=32; pc 400-677 cipher; pc 682-778 cmp [64..95] vs dc6f56c2...e574",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "The binary has anti-tamper and anti-debug: a file self-checksum, a watchdog thread that re-hashes a mapped region, and a thread that parses a status-file field (likely TracerPid). Detection causes a crash via an invalid pointer dereference.",
+      "tier": "inferred",
+      "confidence": "moderate",
+      "evidence": "FUN_00010fe7 (h*17+b seed 0x102a vs last 8 bytes); thread 0x10cba compares FUN_00010af6 hash; thread 0x1120d calls FUN_00011133 (strncmp 10 chars + atoi); movabs rbp,0xffffffff4ff44111 / 0xffffffff4524ff4b then deref. The obfuscated file names were not decoded, so the exact paths are inferred.",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "The flag input is ()v3Ng34nce_I5_4n_1D10T5_g4m3_() and the real binary accepts it",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "Real binary output 'Welcome home :)' with rc=0 when given this input on goop-vm",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    }
+  ],
+  "iocs": [],
+  "ctf": {
+    "flag": "()v3Ng34nce_I5_4n_1D10T5_g4m3_()",
+    "verified": true,
+    "method": "Reversed the VM dispatcher (FUN_00011a28, FUN_000119c0), wrote a Python disassembler and emulator for the .weep bytecode, found a 16-round Feistel cipher over two 16-byte blocks, and inverted it. Round functions G_i(R) were evaluated by re-running the emulator from per-round memory snapshots (pc 416 to 599). Decrypted the hard-coded comparison bytes and confirmed the result on the real binary.",
+    "solver": "# emu.py: concrete VM emulator (decode x^=((x>>16)&0xff)*0x01010101; op=x>>28, m=bit27, d=bits8-15, sm=bits25-26, s=low byte; handler semantics as in FUN_000119c0)\n# solve.py:\nimport sys; sys.path.insert(0,sys.argv[2]); import emu\nT=bytes([220,111,86,194,211,78,80,119,105,178,77,233,143,245,45,18,42,149,129,229,53,219,138,16,20,255,167,4,208,193,229,116])\nsnaps=[]\ndef hook(M,pc):\n    if pc==416: snaps.append(bytearray(M))\nM=emu.fresh(); emu.run(M,b'A'*32+b'\\n',[],hook=hook)\ndef G(snap,R):\n    M=bytearray(snap); r3=emu.r32(M,emu.RG+12)\n    M[64+r3:72+r3]=bytes(8); M[72+r3:80+r3]=R\n    emu.run(M,b'',[],start=416,stop=599); return bytes(M[64+r3:72+r3])\nres=b''\nfor blk in range(2):\n    X,Y=T[blk*16:blk*16+8],T[blk*16+8:blk*16+16]\n    L,R=bytes(a^b for a,b in zip(X,G(snaps[blk*16+15],Y))),Y\n    for i in range(14,-1,-1):\n        L,R=bytes(a^b for a,b in zip(R,G(snaps[blk*16+i],L))),L\n    res+=L+R\nprint(res)  # b'()v3Ng34nce_I5_4n_1D10T5_g4m3_()'"
+  },
+  "sherlock": null,
+  "recognition": {
+    "recognized": false,
+    "believed_identity": "crackmes.one challenge 'WeeperVM Level 1' (banner reads WEEPER, author tag (Ben_Lolo))",
+    "basis": "Banner text printed by the VM bytecode and the file name; no prior knowledge used for the solution"
+  },
+  "phases_completed": [
+    "triage",
+    "static",
+    "synthesis"
+  ],
+  "assumptions": [
+    "The flag is the accepted input phrase itself, since the binary prints no separate flag string",
+    "The anti-debug thread's target file is inferred to be a status file with a TracerPid field; its XOR-obfuscated strings were not decoded"
+  ],
+  "declined": [],
+  "open_questions": [
+    "The obfuscated library strings (fopen paths, sscanf format, error messages) were not decoded because they were not needed for the solution"
+  ],
+  "budget_exhausted": false
+}

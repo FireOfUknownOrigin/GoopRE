@@ -1,0 +1,135 @@
+{
+  "mode": "ctf",
+  "analysis_type": "ctf-challenge",
+  "sample": "/samples/ctf/hard/69889a90fb46458f1ef6cecf/crackme.zip",
+  "verdict": "n/a",
+  "confidence": "high",
+  "sections": [
+    {
+      "title": "Overview",
+      "body": "The archive (SHA-256 3928b9b3...cf72) contains 'luv4u' (SHA-256 3964638ef1c66190ca0a670bfee6183c8bd9d16280bce0654efb27718dbc32d4). It is a stripped, PIE, dynamically linked x86-64 ELF license-key crackme ('Welcome to love4u!', 'Enter your license key there:', '[V] The key is correct, welcome to application!'). There is no static flag. The valid key is a random 32-character A-Z string generated each session. The binary has many protections. In .init_array: _INIT_0 (0x1200) does PTRACE_TRACEME and a /proc/self/status TracerPid check, then stores an rdtsc baseline at 0x29008. _INIT_1 (0x1360) checks the CPUID hypervisor bit, LD_PRELOAD/LD_DEBUG, and /proc/self/maps for frida/xposed/inject/hook, and readlink /proc/self/exe for qemu/wine. FUN_00101d90 is an anti-VM/sandbox check called repeatedly: uname Microsoft/WSL/QEMU, rdtsc+usleep timing, DMI product_name VirtualBox/VMware/QEMU/KVM/Bochs/Xen, /proc/cpuinfo hypervisor/QEMU/TCG, /.dockerenv, /run/.containerenv. It also has self-modifying junk code: FUN_00102060 calls mprotect RWX on 0x2a000, and FUN_00102090/FUN_00102100 rewrite and call a NOP/inc stub there. Other obscuring features are split stack strings, rdtsc-seeded shuffled tables, and SIMD-heavy compare code. No malicious behavior was found; it is a purpose-built puzzle."
+    },
+    {
+      "title": "Check routine",
+      "body": "main = FUN_001014e0 (address passed to __libc_start_main at entry 0x1900). It calls FUN_00101a10 to build a 256x256 table at .bss 0x19000 and its inverse at 0x9000. FUN_001038d0(local_c8) creates the key: srand(getpid ^ time ^ rdtsc), 32 rand()%26+'A' characters, then 16 random swaps. Input is read with fgets(local_88, 0x40, stdin) and strcspn removes the newline. The verdict comes from FUN_00103ba0(input, key), with 3 tries before a new key is generated. FUN_00103ba0 hashes both strings with FUN_00103990 (8 rounds, state initialized to 0x5A bytes, all mixing done through table T). It appends 64 bytes of rdtsc filler, applies several T and inverse-T passes, and runs six lane functions FUN_00102540(i, buf+16*i, 0x10, 0), whose lane tables at 0x2c000 are built by FUN_00102430 with rdtsc-seeded shuffles. The final verdict (0x44dd-0x4607) is: (rdtsc - [0x29008]) < 0xe8d4a51000 AND (lane0^...^lane5 == 0x42, cmp at 0x4531) AND (1 + number of equal bytes between the two hash buffers > 0x1b, cmp at 0x45fe); the 'and eax,edx' at 0x4607 combines the last two. Key finding: the runtime table at 0x19000 (dumped with gdb, checked over all 65536 entries) is exactly T[y][x] = x ^ y ^ ((x+y) & 0xFF), the carry vector of addition. It has only 128 distinct values and every value is even, so each nested lookup moves information toward the high bits, and the iterated hash collapses to 0. Observed at 0x4531/0x45fe for 8 inputs, including the true session key copied into the input buffer: both hash buffers were all zero, every lane result was 0, XOR=0, COUNT=32. The match-count condition is therefore always true and the lane-XOR == 0x42 condition is always false. The check rejects every input, including the real generated key (gdb at 0x3ba0: key 'ELQIDKYHLUXBUDRRVYJBZRRDSUSOMFNJ' copied over the input still returned 0)."
+    },
+    {
+      "title": "Solution path",
+      "body": "1) Extract with 7z (password crackmes.one). 2) Use Ghidra headless to decompile all functions; find main through the entry point, the key generator FUN_001038d0, and the check FUN_00103ba0; decode the split string constants (some fragments are XOR 0xAB). 3) The unpatched binary exits with rc=1 at startup in this VM (anti-VM: /proc/cpuinfo has 'hypervisor'). To run it under analysis, patch file offsets: 0x1242 74->EB (always take the PTRACE_TRACEME-success path, which keeps the rdtsc baseline the timing check needs), 0x1360 -> C3 (_INIT_1 ret), 0x1d90 -> C3 (anti-VM FUN_00101d90 ret). 4) In gdb, break at base+0x3ba0 to read the generated key from RSI and copy it into the input at RDI. The check still returns 0. 5) Break at base+0x4531 and base+0x45fe to read the lane XOR and match count over several inputs: always 0 and 32. 6) Dump the table at base+0x19000 and confirm the carry-function formula, which explains why the hash and lanes collapse. 7) Because no input can satisfy the check, the only way to reach the success path is to patch it. NOPing 'and eax,edx' at file offset 0x4607 (21 D0 -> 90 90) leaves only the always-true match-count condition. The patched binary prints '[V] The key is correct, welcome to application!' for any input. Method choice: dynamic analysis was cheaper than statically inverting about 1500 lines of SIMD decompilation, and it showed directly that a keygen or solver is impossible."
+    },
+    {
+      "title": "Flag",
+      "body": "No flag string exists in the binary, and no input is accepted by the unmodified check. The 'answer' is a 32-character uppercase key regenerated randomly each session (srand(pid^time^rdtsc)), and even that key is rejected because the carry-based hash and lane functions collapse to constants (lane XOR is 0, not the required 0x42). The success message was reached only by patching: 0x4607 'and eax,edx' -> NOP NOP (plus the anti-analysis patches at 0x1242, 0x1360, 0x1d90). Verified: the patched binary printed '[V] The key is correct, welcome to application!' for the input 'anything'. Treat this as a bypass, not a recovered key. If the author intended a different success condition, the next step would be a full static model of FUN_00102540 to check whether any lane input could give an XOR of 0x42, but those lane inputs are themselves forced to zero by the collapsing hash."
+    }
+  ],
+  "findings": [
+    {
+      "claim": "License key is a random 32-char A-Z string generated per session; no static flag/key exists",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "FUN_001038d0: srand(getpid()^time()^rdtsc); 32x rand()%26+'A'; 16 random swaps. gdb at 0x3ba0 showed different keys per run (ELQIDKYH..., WNJPONTW...)",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Check function FUN_00103ba0 requires lane XOR == 0x42 AND byte-match count > 0x1b AND an rdtsc time window",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "Disassembly 0x44dd-0x4607: rdtsc - [0x29008] vs 0xe8d4a51000; xor of six dwords at rsp+8..0x1c, cmp eax,0x42 / sete dl; pcmpeqb count, cmp eax,0x1b / setg; and eax,edx",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Mixing table at 0x19000 is the carry function T[y][x]=x^y^((x+y)&255); hashes collapse to zero for all inputs",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "gdb dump of base+0x19000 (65536 bytes): 128 distinct values, 65536/65536 entries match the formula; buffers at rsp+0x20/0x40 all 0x00 for 8 different inputs",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "No input, including the true generated key, passes the unmodified check (lane XOR is always 0)",
+      "tier": "inferred",
+      "confidence": "high",
+      "evidence": "gdb at 0x4531: LANES 0 0 0 0 0 0 XOR=0 for 8 inputs including the real key copied into the input; FUN_00103ba0 returned 0 (RET=0)",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Anti-debug: PTRACE_TRACEME plus a TracerPid check, and an rdtsc baseline used by a later timing check",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "_INIT_0 @0x1200: ptrace(PTRACE_TRACEME), /proc/self/status 'TracerPid:' -> _exit(1); rdtsc stored at 0x29008",
+      "attack_id": "T1622",
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Anti-VM/sandbox and anti-instrumentation checks",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "_INIT_1 @0x1360 (CPUID hypervisor bit, LD_PRELOAD, LD_DEBUG, /proc/self/maps frida/xposed/inject/hook, qemu/wine); FUN_00101d90 (uname WSL/QEMU, DMI product_name VirtualBox/VMware/KVM/Bochs/Xen, /proc/cpuinfo hypervisor/TCG, /.dockerenv, /run/.containerenv, rdtsc+usleep timing). The unpatched binary exits rc=1 in the analysis VM",
+      "attack_id": "T1497.001",
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Self-modifying junk code region made RWX and rewritten at runtime",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "FUN_00102060: mprotect(0x2a000, 0x2000, 7); FUN_00102090 writes 55 48 89 e5 / 90 NOP sled / 48 ff c0 sequence; FUN_00102100 calls it",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    },
+    {
+      "claim": "Patching 'and eax,edx' at file offset 0x4607 to NOPs makes the binary print the success message for any input",
+      "tier": "observed",
+      "confidence": "high",
+      "evidence": "Patched binary output: '[V] The key is correct, welcome to application!' for input 'anything'",
+      "attack_id": null,
+      "verify": false,
+      "from_binary": true
+    }
+  ],
+  "iocs": [
+    {
+      "type": "sha256",
+      "value": "3964638ef1c66190ca0a670bfee6183c8bd9d16280bce0654efb27718dbc32d4",
+      "context": "luv4u ELF crackme (inside crackme.zip)",
+      "fidelity": "high"
+    }
+  ],
+  "ctf": {
+    "flag": null,
+    "verified": false,
+    "method": "No flag or fixed key exists. The key is a random 32-char A-Z string per session, and the check (FUN_00103ba0) rejects every input, including the true generated key, because the carry-function table T[y][x]=x^y^(x+y) collapses all hashes and lane outputs to 0, so lane XOR is never 0x42. Shown with gdb at 0x3ba0/0x4531/0x45fe and a table dump. The success message was reached only by patching: anti-analysis patches at 0x1242 (74->EB), 0x1360 (C3), 0x1d90 (C3), plus 0x4607 (21 D0 -> 90 90). The patched binary printed '[V] The key is correct, welcome to application!'. This is a verified bypass, not a recovered flag.",
+    "solver": "cp luv4u p && printf '\\xeb' | dd of=p bs=1 seek=$((0x1242)) conv=notrunc && printf '\\xc3' | dd of=p bs=1 seek=$((0x1360)) conv=notrunc && printf '\\xc3' | dd of=p bs=1 seek=$((0x1d90)) conv=notrunc && printf '\\x90\\x90' | dd of=p bs=1 seek=$((0x4607)) conv=notrunc && echo anything | ./p   # gdb key read: break *base+0x3ba0; printf \"%s\", (char*)$rsi"
+  },
+  "sherlock": null,
+  "recognition": {
+    "recognized": false,
+    "believed_identity": "crackmes.one 'luv4u' license-key crackme",
+    "basis": "Strings in the binary only; no prior knowledge used"
+  },
+  "phases_completed": [
+    "triage",
+    "static",
+    "dynamic",
+    "synthesis"
+  ],
+  "assumptions": [
+    "Ran inside the VM with anti-analysis checks patched out (0x1242, 0x1360, 0x1d90); these patches only skip exits and leave the timing baseline and table generation unchanged.",
+    "Took the success message '[V] The key is correct, welcome to application!' as the challenge goal, since the binary has no flag format.",
+    "The finding that the check always fails is based on the observed table formula plus 8 dynamic trials, not a full symbolic proof of FUN_00102540."
+  ],
+  "declined": [],
+  "open_questions": [
+    "Whether the author intended some input to pass. A full static model of FUN_00102540 (with its recursive FUN_00102520 path) could confirm that no lane input gives an XOR of 0x42."
+  ],
+  "budget_exhausted": false
+}

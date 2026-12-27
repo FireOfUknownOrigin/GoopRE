@@ -1,0 +1,7 @@
+{
+  "model": "claude-opus-5-5",
+  "sample": "historical/iot/mirai/Linux.Mirai.B.zip",
+  "disassembler": "Ghidra",
+  "analysis_type": "full-scope",
+  "profile": "profiles/full-scope.md"
+}

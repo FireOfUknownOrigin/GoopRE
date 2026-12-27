@@ -1,0 +1,14 @@
+{
+  "id": "651db8f78b6aa566ae7234ec",
+  "name": "My first Crackme (Write a keygen)",
+  "band": "medium",
+  "diff": 2.3,
+  "qual": 4.2,
+  "writeups": 5,
+  "arch": "x86-64",
+  "lang": "C/C++",
+  "date": "2023-10-04",
+  "zip_sha256": "112d4aaf6d502e5f45be53fd609f0154014d049d17d8c8eb44a546313e339cf9",
+  "source": "https://crackmes.one/crackme/651db8f78b6aa566ae7234ec",
+  "zip_password": "crackmes.one"
+}
